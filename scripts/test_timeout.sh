@@ -3,7 +3,7 @@ run_timed() {
     limit=$1
     shift
     if command -v timeout >/dev/null 2>&1; then
-        timeout -s KILL "$limit" "$@"
+        timeout -s 9 "$limit" "$@"
         return $?
     fi
     "$@" < /dev/null &
