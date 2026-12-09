@@ -81,6 +81,33 @@ static void test_semaphore(void)
     free(res);
 }
 
+static void test_cond_deadline(void)
+{
+    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    for (int use_default = 0; use_default <= 1; ++use_default) {
+        pthread_cond_t cv;
+        clockid_t clock_id = CLOCK_REALTIME;
+        int rc = use_default ? pthread_cond_init(&cv, NULL) : ts_cond_init_clock(&cv, &clock_id);
+        TF_CHECK(rc == 0, "initialize condition variable (default clock: %d)", use_default);
+        if (rc != 0)
+            continue;
+        ts_lock(&mutex);
+        struct timespec deadline, end;
+        ts_deadline_after(clock_id, 30 * TS_NS_PER_MS, &deadline);
+        do {
+            rc = ts_cond_wait_until(&cv, &mutex, clock_id, &deadline);
+        } while (rc == 0);
+        int read_rc = clock_gettime(clock_id, &end);
+        TF_CHECK(rc == ETIMEDOUT && read_rc == 0 &&
+                 (end.tv_sec > deadline.tv_sec ||
+                  (end.tv_sec == deadline.tv_sec && end.tv_nsec >= deadline.tv_nsec)),
+                 "timeout reached the absolute deadline on clock %d", (int)clock_id);
+        ts_unlock(&mutex);
+        pthread_cond_destroy(&cv);
+    }
+    pthread_mutex_destroy(&mutex);
+}
+
 static void test_condvar(void)
 {
     TF_SECTION("condition variable: signal, broadcast, timeout, spurious wakeups");
@@ -92,7 +119,8 @@ static void test_condvar(void)
              res->tickets_taken, res->tickets_sent);
     TF_CHECK(res->broadcast_woken == res->broadcast_waiters, "broadcast woke %d/%d waiters",
              res->broadcast_woken, res->broadcast_waiters);
-    TF_CHECK(res->timeout_expired, "timedwait expired (measured %.1f ms for %.1f ms)",
+    TF_CHECK(res->timeout_expired && res->timeout_measured_ns >= res->timeout_requested_ns,
+             "timedwait expired (measured %.1f ms for %.1f ms)",
              ts_ns_to_ms(res->timeout_measured_ns), ts_ns_to_ms(res->timeout_requested_ns));
     TF_CHECK(res->signalled_before_deadline, "a signalled timed waiter woke before its deadline");
     TF_CHECK(res->predicate_always_true_on_exit,
@@ -209,6 +237,7 @@ int main(void)
     test_race();
     test_mutex();
     test_semaphore();
+    test_cond_deadline();
     test_condvar();
     test_prodcons();
     test_rwlock();

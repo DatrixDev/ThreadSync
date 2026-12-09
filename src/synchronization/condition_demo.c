@@ -57,6 +57,8 @@ typedef struct {
     bool     violated;
     /* phase 3 (timeout) */
     bool flag3;
+    bool timer_waiting;
+    uint64_t signal_ns;
 } cv_shared_t;
 
 typedef struct {
@@ -210,25 +212,23 @@ static void *timed_waiter(void *p)
     cv_timer_t *t = p;
     cv_shared_t *sh = t->sh;
     logger_set_thread_name("Luồng chờ có hạn");
-    uint64_t t0 = ts_now_ns();
-    uint64_t deadline = t0 + t->timeout_ns;
     ts_lock(&sh->lock);
+    uint64_t t0 = ts_now_ns();
+    struct timespec deadline;
+    ts_deadline_after(sh->cv_clock, t->timeout_ns, &deadline);
+    sh->timer_waiting = true;
+    ts_cond_signal(&sh->main_cv);
     while (!sh->flag3) {
-        uint64_t now = ts_now_ns();
-        if (now >= deadline) {
-            t->expired = true;
-            break;
-        }
         monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "cond_timedwait %.0f ms",
                           ts_ns_to_ms(t->timeout_ns));
-        if (ts_cond_timedwait_ns(&sh->cv, &sh->lock, sh->cv_clock, deadline - now) == ETIMEDOUT &&
+        if (ts_cond_wait_until(&sh->cv, &sh->lock, sh->cv_clock, &deadline) == ETIMEDOUT &&
             !sh->flag3) {
             t->expired = true;
             break;
         }
     }
+    t->measured_ns = (sh->flag3 ? sh->signal_ns : ts_now_ns()) - t0;
     ts_unlock(&sh->lock);
-    t->measured_ns = ts_now_ns() - t0;
     monitor_set_state(t->monitor_id, TS_THREAD_FINISHED, "%s", t->expired ? "ETIMEDOUT" : "Đã nhận tín hiệu");
     return NULL;
 }
@@ -343,18 +343,26 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
             res->timeout_expired = timer.expired;
             res->timeout_requested_ns = timer.timeout_ns;
             res->timeout_measured_ns = timer.measured_ns;
+        } else {
+            res->phase_errors++;
         }
         cv_timer_t timer2 = { sh, monitor_register("Định giờ", "Chờ hạn B"),
                               (uint64_t)cfg->timeout_ms * TS_NS_PER_MS, false, 0 };
+        ts_lock(&sh->lock);
+        sh->timer_waiting = false;
         if (pthread_create(&tid, NULL, timed_waiter, &timer2) == 0) {
-            ts_pause_ms((uint64_t)cfg->timeout_ms / 2);
-            ts_lock(&sh->lock);
+            while (!sh->timer_waiting)
+                ts_cond_wait(&sh->main_cv, &sh->lock);
+            sh->signal_ns = ts_now_ns();
             sh->flag3 = true;
             ts_cond_broadcast(&sh->cv); /* signalled before the deadline */
             ts_unlock(&sh->lock);
             TS_PT_CHECK(pthread_join(tid, NULL));
-            res->signalled_before_deadline = !timer2.expired;
+            res->signalled_before_deadline = !timer2.expired && timer2.measured_ns < timer2.timeout_ns;
             res->signalled_after_ns = timer2.measured_ns;
+        } else {
+            ts_unlock(&sh->lock);
+            res->phase_errors++;
         }
     }
     monitor_add_progress(1);
@@ -437,7 +445,7 @@ void cvdemo_report(const cvdemo_config_t *cfg, const cvdemo_result_t *res, ts_re
         report_kv(rep, "Thời hạn yêu cầu", "%.1f ms", ts_ns_to_ms(res->timeout_requested_ns));
         report_kv(rep, "Thời gian chờ đo được", "%.1f ms", ts_ns_to_ms(res->timeout_measured_ns));
         report_check(rep, res->timeout_expired &&
-                              res->timeout_measured_ns + 2 * TS_NS_PER_MS >= res->timeout_requested_ns,
+                              res->timeout_measured_ns >= res->timeout_requested_ns,
                      "Hàm chờ trả về ETIMEDOUT sau thời hạn");
         report_check(rep, res->signalled_before_deadline,
                      "Lần chờ thứ hai nhận tín hiệu sau %.1f ms, trước thời hạn",

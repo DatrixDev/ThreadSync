@@ -251,13 +251,11 @@ int pool_wait_idle(ts_thread_pool_t *pool, long timeout_ms)
         struct timespec deadline;
         ts_deadline_after(pool->idle_clock, (uint64_t)timeout_ms * TS_NS_PER_MS, &deadline);
         while (!idle_locked(pool)) {
-            int w = pthread_cond_timedwait(&pool->idle_cv, &pool->state_lock, &deadline);
+            int w = ts_cond_wait_until(&pool->idle_cv, &pool->state_lock, pool->idle_clock, &deadline);
             if (w == ETIMEDOUT) {
                 rc = idle_locked(pool) ? 0 : ETIMEDOUT;
                 break;
             }
-            if (w != 0)
-                TS_FATAL("pthread_cond_timedwait thất bại: %d", w);
         }
     }
     ts_unlock(&pool->state_lock);

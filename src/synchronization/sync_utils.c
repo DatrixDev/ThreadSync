@@ -34,7 +34,21 @@ int ts_cond_timedwait_ns(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock
 {
     struct timespec deadline;
     ts_deadline_after(clock_id, timeout_ns, &deadline);
-    int rc = pthread_cond_timedwait(cv, m, &deadline);
+    return ts_cond_wait_until(cv, m, clock_id, &deadline);
+}
+
+int ts_cond_wait_until(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock_id,
+                       const struct timespec *deadline)
+{
+    int rc = pthread_cond_timedwait(cv, m, deadline);
+    if (rc == ETIMEDOUT) {
+        struct timespec now;
+        if (clock_gettime(clock_id, &now) != 0)
+            TS_FATAL("clock_gettime thất bại: errno %d", errno);
+        if (now.tv_sec < deadline->tv_sec ||
+            (now.tv_sec == deadline->tv_sec && now.tv_nsec < deadline->tv_nsec))
+            return 0; /* Mutex reacquired: let the caller check for a concurrent signal. */
+    }
     if (rc != 0 && rc != ETIMEDOUT)
         TS_FATAL("pthread_cond_timedwait thất bại: %d", rc);
     return rc;

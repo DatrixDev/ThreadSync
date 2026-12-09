@@ -61,17 +61,33 @@ static bool check_cond_timedwait(char *msg, size_t len)
         snprintf(msg, len, "pthread_cond_init thất bại");
         return false;
     }
-    uint64_t t0 = ts_now_ns();
     ts_lock(&m);
-    int rc = ts_cond_timedwait_ns(&cv, &m, clk, 30 * TS_NS_PER_MS);
+    uint64_t t0 = ts_now_ns();
+    struct timespec deadline;
+    ts_deadline_after(clk, 30 * TS_NS_PER_MS, &deadline);
+    /* Keep the first native observation visible even if the OS wakes early. */
+    int first = pthread_cond_timedwait(&cv, &m, &deadline);
+    double first_ms = ts_ns_to_ms(ts_now_ns() - t0);
+    int rc = first;
+    if (first == 0 || first == ETIMEDOUT) {
+        /* Confirm expiry on the CV clock. Reuse the deadline after spurious wakeups. */
+        struct timespec now;
+        if (clock_gettime(clk, &now) != 0)
+            rc = errno;
+        else if (now.tv_sec < deadline.tv_sec ||
+                 (now.tv_sec == deadline.tv_sec && now.tv_nsec < deadline.tv_nsec))
+            rc = 0;
+    }
+    while (rc == 0)
+        rc = ts_cond_wait_until(&cv, &m, clk, &deadline);
     ts_unlock(&m);
     double ms = ts_ns_to_ms(ts_now_ns() - t0);
     pthread_cond_destroy(&cv);
     pthread_mutex_destroy(&m);
-    snprintf(msg, len, "pthread_cond_timedwait(30 ms) trả %s sau %.1f ms, đồng hồ %s",
-             rc == ETIMEDOUT ? "ETIMEDOUT" : "giá trị khác", ms,
-             clk == CLOCK_MONOTONIC ? "MONOTONIC (condattr_setclock)" : "REALTIME (dự phòng)");
-    return rc == ETIMEDOUT && ms >= 25.0;
+    snprintf(msg, len, "Chờ 30 ms (%s): pthread trả %d sau %.1f ms; kết thúc %s sau %.1f ms",
+             clk == CLOCK_MONOTONIC ? "MONOTONIC" : "REALTIME", first, first_ms,
+             rc == ETIMEDOUT ? "ETIMEDOUT" : "khác", ms);
+    return rc == ETIMEDOUT && ms >= 30.0;
 }
 
 static bool check_rwlock(char *msg, size_t len)

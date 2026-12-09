@@ -232,11 +232,7 @@ static void run_detach_demo(thrmgr_result_t *res)
         uint64_t now = ts_now_ns();
         if (now >= deadline)
             break;
-        struct timespec dl;
-        ts_deadline_after(CLOCK_REALTIME, deadline - now, &dl);
-        int wrc = pthread_cond_timedwait(&l->done_cv, &l->lock, &dl);
-        if (wrc != 0 && wrc != ETIMEDOUT)
-            TS_FATAL("pthread_cond_timedwait thất bại: %d", wrc);
+        ts_cond_timedwait_ns(&l->done_cv, &l->lock, CLOCK_REALTIME, deadline - now);
     }
     res->detach_completed = l->done;
     res->detach_value = l->value;

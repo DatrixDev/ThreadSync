@@ -34,3 +34,17 @@ sh examples/stress_test.sh 10
 ```
 
 Ki?m tra TUI b?ng terminal th?t v? ??i k?ch th??c trong l?c ch?y.
+
+## Thời hạn của biến điều kiện trên NetBSD 10.1
+
+Máy ảo amd64 báo 31 đạt, 3 lỗi. Phép thử hệ thống ghi nhận một lần gọi pthread trả `ETIMEDOUT` sau 19,7 ms cho thời hạn 30 ms. Mô-đun 6 và chương trình unit tổng hợp cũng thoát với mã 1. Log chi tiết hiện có trong workspace thuộc Windows. Chưa có dòng assertion của lần unit thất bại trên NetBSD để kết luận phép thử con nào gây lỗi.
+
+`ts_deadline_after` cộng khoảng chờ vào đồng hồ được truyền vào và chuẩn hóa phần nano giây. `ts_cond_init_clock` chọn đồng hồ theo kết quả thực tế của `pthread_condattr_setclock`. Khi lời gọi thành công, biến điều kiện và thời hạn đều dùng MONOTONIC. Khi không đặt được thuộc tính, cả hai dùng REALTIME. Giá trị macro POSIX được in để tham khảo.
+
+Trước khi sửa, trình chờ dùng ngay mã hết hạn từ pthread. Nay `ts_cond_wait_until` đọc lại chính đồng hồ của biến điều kiện khi nhận mã này. Nếu còn sớm, hàm trả quyền điều khiển cùng mutex cho vòng kiểm tra điều kiện. Nếu điều kiện còn sai, luồng chờ tiếp đến thời hạn cũ. Điều này cũng xử lý trường hợp bên khác báo hiệu trong lúc luồng đang lấy lại mutex. Nhóm luồng dùng cùng quy tắc. Barrier và bộ quản lý tác vụ đã có thời hạn tổng bên ngoài vòng lặp.
+
+Mô-đun 6 bắt tay qua biến điều kiện để bên phát biết luồng thứ hai đã vào chờ. Nó ghi thời điểm phát tín hiệu khi giữ mutex, tránh nhầm thời gian được scheduler cấp CPU trở lại với thời gian phát tín hiệu. Ca hết hạn yêu cầu đủ toàn bộ thời gian đã cấu hình. Phép thử sysinfo hiển thị cả lần trả về đầu tiên của pthread và thời gian chờ cuối cùng của ứng dụng. Ca kiểm thử hồi quy đối chiếu thời điểm kết thúc với deadline trên đồng hồ mặc định và đồng hồ do runtime chọn.
+
+Trong VM, `sysctl kern.clockrate` cho biết tần số tick. `./threadsync sysinfo` đo độ phân giải đồng hồ và hành vi chờ. Một mẫu 19,7 ms chưa xác định được ảnh hưởng riêng của kernel, bộ định thời ảo hoặc scheduler. Đối chiếu [NetBSD hz(9)](https://man.netbsd.org/hz.9) và [clock_getres(2)](https://man.netbsd.org/clock_getres.2).
+
+Đã build và chạy bộ kiểm thử trên Windows/MSYS2: 33 đạt, 0 lỗi, 1 bỏ qua (chế độ tiến trình cần fork). Khi xác minh trên NetBSD, lưu log cũ trước khi chạy `make test`, vì script tạo lại `tests/test_results.log`. Cần kết quả của bản sửa trên VM để xác nhận đủ 34 phép thử.

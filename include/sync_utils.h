@@ -35,6 +35,10 @@ void ts_cond_broadcast(pthread_cond_t *cv);
 int ts_cond_init_clock(pthread_cond_t *cv, clockid_t *clock_out);
 
 /* Returns 0 when signalled (or spuriously woken) and ETIMEDOUT on timeout. */
+/* 0 asks the caller to recheck its predicate, including after an early timer
+ * wakeup. Reuse the same absolute deadline throughout the predicate loop. */
+int ts_cond_wait_until(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock_id,
+                       const struct timespec *deadline);
 int ts_cond_timedwait_ns(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock_id,
                          uint64_t timeout_ns);
 
