@@ -1,0 +1,23 @@
+ThreadSync sample input file
+============================
+
+This file is read by the FILE and CHECKSUM tasks of the Concurrent Task
+Processing System (module 11). Its content is ordinary English text so that
+the word, line and letter statistics are easy to check by hand.
+
+A process owns an address space, open files and other resources. A thread is
+a sequence of execution inside a process. All threads of a process share the
+same memory, which makes communication cheap and mistakes easy.
+
+When two threads update the same variable without synchronization, one of the
+updates can be lost. A mutex lets only one thread at a time enter a critical
+section. A semaphore counts free resources. A condition variable lets a thread
+sleep until a predicate becomes true, and the predicate must always be checked
+again in a while loop after waking up.
+
+Deadlock needs four conditions at the same time: mutual exclusion, hold and
+wait, no preemption and circular wait. Breaking any one of them prevents it.
+Acquiring locks in one global order breaks the circular wait.
+
+A thread pool keeps a fixed number of worker threads and a bounded queue of
+tasks. When the queue is full the producer waits: this is back-pressure.

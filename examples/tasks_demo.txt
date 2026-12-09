@@ -1,0 +1,31 @@
+# tasks_demo.txt - script for the Concurrent Task Processing System
+#
+#   ./threadsync tasks --workers 4 --script examples/tasks_demo.txt
+#
+# Lines starting with '#' and blank lines are ignored. Every other line is a
+# shell command (the same commands as the interactive "tasks>" prompt).
+
+# one task of every type
+submit prime 1 200000
+submit sum 1000000 42
+submit text "Threads share memory; processes do not."
+submit file data/sample.txt
+submit checksum data/sample.txt
+submit block 1048576 7
+
+# a task that fails at run time (the worker survives, status FAILED)
+submit file data/this-file-does-not-exist.txt
+
+# a burst of work, then cancel whatever has not started yet
+batch 40 prime 2
+cancel all
+
+# a mixed batch that is allowed to finish
+batch 20 mixed
+
+list 12
+wait 120000
+stats
+workers
+show 1
+show 7
