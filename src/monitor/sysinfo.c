@@ -14,6 +14,10 @@
 #include "sync_utils.h"
 #include "tui.h"
 
+#if defined(__NetBSD__)
+#include <sys/param.h>
+#endif
+
 #include <time.h>
 #include <unistd.h>
 
@@ -200,7 +204,7 @@ void sysinfo_report(ts_report_t *rep)
 #if TS_HOST_IS_WINDOWS
     report_line(rep, RPT_WARN, "Development host (Windows/MinGW): the target system is NetBSD.");
 #endif
-#if defined(__NetBSD__)
+#if defined(__NetBSD_Version__)
     report_kv(rep, "__NetBSD_Version__", "%ld", (long)__NetBSD_Version__);
 #endif
     pthread_attr_t attr;
