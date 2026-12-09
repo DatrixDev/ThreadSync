@@ -363,23 +363,23 @@ void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_repor
 {
     report_header(rep, "Cau hinh");
     report_kv(rep, "Cong viec", "%s", pcomp_workload_name(cfg->workload));
-    report_kv(rep, "Work units", "%llu", (unsigned long long)res->work_units);
-    report_kv(rep, "Threads (multi mode)", "%d", cfg->threads);
-    report_kv(rep, "Schedule", "%s", cfg->schedule == PCOMP_STATIC ? "static" : "dynamic");
-    report_kv(rep, "Measured runs per mode", "%d", cfg->runs);
-    report_kv(rep, "CPUs online", "%d", ts_cpu_count());
-    report_kv(rep, "Input preparation (not timed)", "%.2f ms", res->prepare_ms);
+    report_kv(rep, "Don vi cong viec", "%llu", (unsigned long long)res->work_units);
+    report_kv(rep, "So thread da luong", "%d", cfg->threads);
+    report_kv(rep, "Cach phan chia", "%s", cfg->schedule == PCOMP_STATIC ? "static" : "dynamic");
+    report_kv(rep, "So lan do moi che do", "%d", cfg->runs);
+    report_kv(rep, "CPU dang hoat dong", "%d", ts_cpu_count());
+    report_kv(rep, "Thoi gian chuan bi du lieu", "%.2f ms", res->prepare_ms);
 
     if (res->cancelled) {
         report_line(rep, RPT_WARN, "Run cancelled: results are incomplete");
         return;
     }
     report_header(rep, "Ket qua");
-    report_kv(rep, "Single-thread result", "%llu", (unsigned long long)res->single_value);
-    report_kv(rep, "Multi-thread result", "%llu", (unsigned long long)res->multi_value);
+    report_kv(rep, "Ket qua don luong", "%llu", (unsigned long long)res->single_value);
+    report_kv(rep, "Ket qua da luong", "%llu", (unsigned long long)res->multi_value);
     report_check(rep, res->match, "single-thread and multi-thread results are identical");
 
-    report_header(rep, "Timing (CLOCK_MONOTONIC)");
+    report_header(rep, "Thoi gian (CLOCK_MONOTONIC)");
     report_line(rep, RPT_TABLE_HEAD, "%-14s %12s %12s %12s", "MODE", "MEAN ms", "MIN ms",
                 "MAX ms");
     report_line(rep, RPT_TABLE_ROW, "%-14s %12.3f %12.3f %12.3f", "single-thread",
@@ -388,8 +388,8 @@ void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_repor
     snprintf(label, sizeof label, "%d threads", cfg->threads);
     report_line(rep, RPT_TABLE_ROW, "%-14s %12.3f %12.3f %12.3f", label, res->multi_mean_ms,
                 res->multi_min_ms, res->multi_max_ms);
-    report_kv(rep, "Speedup (T1 / Tn)", "%.3f", res->speedup);
-    report_kv(rep, "Efficiency (speedup / n)", "%.1f %%", res->efficiency * 100.0);
+    report_kv(rep, "Toc do tang (T1 / Tn)", "%.3f", res->speedup);
+    report_kv(rep, "Hieu suat (toc do / n)", "%.1f %%", res->efficiency * 100.0);
     if (res->speedup < 1.0)
         report_line(rep, RPT_WARN, "Multi-threading was slower here: thread creation, "
                                    "memory bandwidth or too few CPUs dominate.");
@@ -397,7 +397,7 @@ void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_repor
         report_line(rep, RPT_NOTE, "More threads than CPUs: threads time-share the CPUs, so "
                                    "speedup is bounded by the CPU count.");
 
-    report_header(rep, "Load balance (last multi-thread run)");
+    report_header(rep, "Can bang tai (lan da luong cuoi)");
     report_line(rep, RPT_TABLE_HEAD, "%-10s %14s %12s", "THREAD", "UNITS", "TIME ms");
     for (int i = 0; i < cfg->threads; i++)
         report_line(rep, RPT_TABLE_ROW, "Compute-%02d %14llu %12.3f", i + 1,

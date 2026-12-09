@@ -433,21 +433,21 @@ void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_re
 {
     char buf[64];
     report_header(rep, "Cau hinh");
-    report_kv(rep, "Threads requested", "%d", cfg->thread_count);
-    report_kv(rep, "Iterations per thread", "%ld", cfg->iterations);
-    report_kv(rep, "Work of thread i", "sum_{k=1..n} k*i = i*n(n+1)/2");
+    report_kv(rep, "So thread yeu cau", "%d", cfg->thread_count);
+    report_kv(rep, "So vong lap moi thread", "%ld", cfg->iterations);
+    report_kv(rep, "Cong viec thread i", "sum_{k=1..n} k*i = i*n(n+1)/2");
 
-    report_header(rep, "Thread statistics");
-    report_kv(rep, "Created (pthread_create)", "%d", res->created);
-    report_kv(rep, "Creation failures", "%d", res->create_failures);
-    report_kv(rep, "Joined (pthread_join)", "%d", res->joined);
-    report_kv(rep, "Completed with result", "%d", res->completed);
-    report_kv(rep, "Peak simultaneously active", "%d", res->peak_active);
-    report_kv(rep, "Active at the end", "%d", res->active_at_end);
+    report_header(rep, "Thong ke thread");
+    report_kv(rep, "Da tao (pthread_create)", "%d", res->created);
+    report_kv(rep, "Tao that bai", "%d", res->create_failures);
+    report_kv(rep, "Da join (pthread_join)", "%d", res->joined);
+    report_kv(rep, "Hoan thanh co ket qua", "%d", res->completed);
+    report_kv(rep, "So hoat dong dong thoi cao nhat", "%d", res->peak_active);
+    report_kv(rep, "So con hoat dong khi ket thuc", "%d", res->active_at_end);
     ts_format_duration(res->total_ns, buf, sizeof buf);
-    report_kv(rep, "Total time (create..join)", "%s", buf);
+    report_kv(rep, "Tong thoi gian (tao..join)", "%s", buf);
 
-    report_header(rep, "Per-thread results (returned through pthread_join)");
+    report_header(rep, "Ket qua tung thread (qua pthread_join)");
     report_line(rep, RPT_TABLE_HEAD, "%-10s %-9s %20s %20s %-4s %12s", "THREAD", "STATE",
                 "RESULT", "EXPECTED", "OK", "TIME");
     for (int i = 0; i < res->thread_count; i++) {
@@ -462,18 +462,18 @@ void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_re
 
     report_header(rep, "Tu kiem tra");
     if (res->cancelled) {
-        report_line(rep, RPT_WARN, "Run cancelled by the user: results are partial");
+        report_line(rep, RPT_WARN, "Da huy: ket qua chua day du");
     } else {
         report_check(rep, res->created + res->create_failures == cfg->thread_count,
                      "every requested thread was attempted (%d created, %d failed)",
                      res->created, res->create_failures);
-        report_check(rep, res->joined == res->created, "every created thread was joined");
-        report_check(rep, res->active_at_end == 0, "no thread still active after join");
+        report_check(rep, res->joined == res->created, "tat ca thread da tao deu duoc join");
+        report_check(rep, res->active_at_end == 0, "khong con thread hoat dong sau join");
         report_check(rep, res->sums_ok && res->completed == res->created,
                      "all results correct: total %llu = expected %llu",
                      (unsigned long long)res->total_sum,
                      (unsigned long long)res->expected_total);
-        report_check(rep, res->same_pid, "all threads report the same PID %ld (one process)",
+        report_check(rep, res->same_pid, "tat ca thread co cung PID %ld (mot tien trinh)",
                      res->pid);
     }
 
@@ -488,27 +488,27 @@ void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_re
             report_line(rep, RPT_NOTE, "The shared latch is reference counted so neither side "
                                        "can use it after it is freed.");
         } else {
-            report_line(rep, RPT_WARN, "detached thread could not be started");
+            report_line(rep, RPT_WARN, "khong the tao detached thread");
         }
     }
 
     if (cfg->process_demo && !res->cancelled) {
-        report_header(rep, "Process vs Thread");
-        report_kv(rep, "Thread wrote 999, main sees", "%ld (shared address space)",
+        report_header(rep, "Tien trinh va thread");
+        report_kv(rep, "Thread ghi 999, main thay", "%ld (khong gian dia chi chung)",
                   res->thread_probe_after);
-        report_check(rep, res->thread_probe_after == 999, "threads share the same memory");
+        report_check(rep, res->thread_probe_after == 999, "cac thread chia se bo nho");
         if (res->process_supported && res->process_ran) {
-            report_kv(rep, "Child process (fork) PID", "%ld (parent PID %ld)", res->child_pid,
+            report_kv(rep, "PID tien trinh con (fork)", "%ld (PID cha %ld)", res->child_pid,
                       res->pid);
-            report_kv(rep, "Child wrote 999, child sees", "%ld", res->process_probe_child);
-            report_kv(rep, "Parent still sees", "%ld (separate copy)", res->process_probe_parent);
+            report_kv(rep, "Tien trinh con ghi 999, thay", "%ld", res->process_probe_child);
+            report_kv(rep, "Tien trinh cha van thay", "%ld (ban sao rieng)", res->process_probe_parent);
             report_check(rep, res->process_probe_parent == 1 && res->process_probe_child == 999,
                          "a process has its own address space (copy after fork)");
         } else if (!res->process_supported) {
             report_line(rep, RPT_WARN, "fork() is not available on this development host; "
                                        "the process part runs on NetBSD/POSIX only.");
         } else {
-            report_line(rep, RPT_WARN, "fork() demonstration failed (see log)");
+            report_line(rep, RPT_WARN, "minh hoa fork() that bai (xem nhat ky)");
         }
         report_line(rep, RPT_NOTE, "Process: own address space, own PID, created by fork(), "
                                    "communicates through IPC (pipe).");

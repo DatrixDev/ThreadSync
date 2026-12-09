@@ -187,7 +187,7 @@ void sysinfo_report(ts_report_t *rep)
 #if defined(__VERSION__)
     feature(rep, "Compiler", __VERSION__);
 #endif
-    report_kv(rep, "C standard (__STDC_VERSION__)", "%ld", (long)__STDC_VERSION__);
+    report_kv(rep, "Chuan C (__STDC_VERSION__)", "%ld", (long)__STDC_VERSION__);
 #if defined(TS_DEBUG_BUILD)
     feature(rep, "Build type", "debug (-O0 -g)");
 #else

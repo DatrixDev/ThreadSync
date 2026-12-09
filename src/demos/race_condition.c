@@ -350,12 +350,12 @@ void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t
 {
     report_header(rep, "Cau hinh");
     report_kv(rep, "Tinh huong", "%s", race_scenario_name(cfg->scenario));
-    report_kv(rep, "Threads x operations", "%d x %ld", cfg->threads, cfg->iterations);
+    report_kv(rep, "Thread x thao tac", "%d x %ld", cfg->threads, cfg->iterations);
     if (cfg->yield_every > 0)
-        report_kv(rep, "Race window", "sched_yield() between load and store every %d ops",
+        report_kv(rep, "Khoang tranh chap", "sched_yield() between load and store every %d ops",
                   cfg->yield_every);
     else
-        report_kv(rep, "Race window", "none (natural preemption only)");
+        report_kv(rep, "Khoang tranh chap", "none (natural preemption only)");
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled: values are partial");
 
@@ -378,7 +378,7 @@ void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t
                         r->error_rate * 100.0, r->elapsed_ms);
     }
 
-    report_header(rep, "Interpretation");
+    report_header(rep, "Giai thich");
     for (int i = 0; i < res->count && !res->cancelled; i++) {
         const race_run_t *r = &res->runs[i];
         switch (r->mode) {

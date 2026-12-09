@@ -710,17 +710,17 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
         strncat(counts, one, sizeof counts - strlen(counts) - 1);
     }
     report_header(rep, "Cau hinh");
-    report_kv(rep, "CPU cores reported by sysconf", "%d", res->cpu_count);
-    report_kv(rep, "Runs per configuration", "%d measured + %d warm-up", cfg->runs, cfg->warmup);
-    report_kv(rep, "Thread counts", "%s", counts);
-    report_kv(rep, "Workload sizes", "array %ld, primes <= %ld, counter %ld", cfg->array_size,
+    report_kv(rep, "So CPU theo sysconf", "%d", res->cpu_count);
+    report_kv(rep, "So lan chay moi cau hinh", "%d lan do + %d lan khoi dong", cfg->runs, cfg->warmup);
+    report_kv(rep, "Cac so luong thread", "%s", counts);
+    report_kv(rep, "Kich thuoc du lieu", "array %ld, primes <= %ld, counter %ld", cfg->array_size,
               cfg->prime_limit, cfg->counter_ops);
     report_kv(rep, "", "pool %ld tasks, prod-cons %ld items", cfg->pool_tasks, cfg->pc_items);
-    report_kv(rep, "Total benchmark time", "%.2f s", (double)res->total_ns / 1e9);
+    report_kv(rep, "Tong thoi gian benchmark", "%.2f s", (double)res->total_ns / 1e9);
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Benchmark cancelled: the table holds partial results only");
 
-    report_header(rep, "Results (time = mean of measured runs)");
+    report_header(rep, "Ket qua (thoi gian trung binh)");
     report_line(rep, RPT_TABLE_HEAD, "%-8s %-17s %3s %10s %8s %11s %-7s %6s %5s %s", "SUITE",
                 "VARIANT", "THR", "MEAN ms", "SD ms", "THROUGHPUT", "UNIT", "SPEEDUP", "EFF",
                 "OK");

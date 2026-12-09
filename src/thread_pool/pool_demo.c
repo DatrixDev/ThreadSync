@@ -235,7 +235,7 @@ void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_repor
         report_line(rep, RPT_WARN, "Run cancelled: not all tasks were submitted");
 
     report_header(rep, "Ket qua");
-    report_kv(rep, "Submitted / completed / failed", "%llu / %llu / %llu",
+    report_kv(rep, "Da gui / hoan thanh / that bai", "%llu / %llu / %llu",
               (unsigned long long)res->submitted, (unsigned long long)res->completed,
               (unsigned long long)res->failed);
     report_kv(rep, "Tong thoi gian", "%.2f ms", res->total_ms);
@@ -243,7 +243,7 @@ void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_repor
     report_kv(rep, "Average / max queue wait", "%.3f ms / %.3f ms", res->avg_wait_ms,
               res->max_wait_ms);
     report_kv(rep, "Average execution time", "%.3f ms", res->avg_exec_ms);
-    report_kv(rep, "Queue high-water mark", "%zu / %d", res->high_water, cfg->queue_capacity);
+    report_kv(rep, "Muc hang doi cao nhat", "%zu / %d", res->high_water, cfg->queue_capacity);
     report_kv(rep, "Submitter blocked (queue full)", "%llu", (unsigned long long)res->producer_waits);
     report_kv(rep, "Worker waits (queue empty)", "%llu", (unsigned long long)res->consumer_waits);
     if (cfg->nonblocking)
