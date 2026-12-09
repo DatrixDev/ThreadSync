@@ -51,12 +51,12 @@ static const char *const CH_LEVEL[] = { "debug", "info", "warn", "error" };
 /* ---------------- 1. thread management ---------------- */
 
 static const ts_param_def_t P_THREADS[] = {
-    P_INT("threads", "Number of threads", 1, TS_MAX_DEMO_THREADS, 8, 1, "worker threads to create"),
-    P_INT("iterations", "Work per thread (n)", 1, 50000000, 2000000, 500000,
+    P_INT("threads", "So luong thread", 1, TS_MAX_DEMO_THREADS, 8, 1, "worker threads to create"),
+    P_INT("iterations", "Cong viec moi thread (n)", 1, 50000000, 2000000, 500000,
           "each thread computes id * n(n+1)/2 step by step"),
-    P_INT("delay", "Step delay (ms)", 0, 1000, 40, 10, "pacing so the TUI can show states"),
-    P_BOOL("detach", "Detached thread demo", 1, "also run a detached thread"),
-    P_BOOL("process", "Thread vs process demo", 1, "fork() a child to compare memory sharing"),
+    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 40, 10, "pacing so the TUI can show states"),
+    P_BOOL("detach", "Minh hoa detached thread", 1, "also run a detached thread"),
+    P_BOOL("process", "So sanh thread va process", 1, "fork() a child to compare memory sharing"),
 };
 static const char *const D_THREADS[] = {
     "pthread_create / pthread_join / pthread_detach, thread IDs, return values.",
@@ -79,15 +79,15 @@ static int run_threads(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 2. single vs multi-thread ---------------- */
 
 static const ts_param_def_t P_COMPUTE[] = {
-    P_CHOICE("workload", "Workload", CH_WORKLOAD, 1,
+    P_CHOICE("workload", "Loai cong viec", CH_WORKLOAD, 1,
              "sum: array sum, primes: prime counting, blocks: independent data blocks"),
-    P_INT("size", "Problem size", 1000, 50000000, 2000000, 500000,
+    P_INT("size", "Kich thuoc bai toan", 1000, 50000000, 2000000, 500000,
           "elements / upper bound / number of blocks (blocks: size*block_kb <= 256 MB)"),
-    P_INT("threads", "Threads", 1, TS_MAX_DEMO_THREADS, 4, 1, "threads of the parallel version"),
-    P_INT("runs", "Runs", 1, 50, 3, 1, "measured runs of each version"),
-    P_CHOICE("schedule", "Scheduling", CH_SCHEDULE, 1,
+    P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 4, 1, "threads of the parallel version"),
+    P_INT("runs", "So lan chay", 1, 50, 3, 1, "measured runs of each version"),
+    P_CHOICE("schedule", "Cach phan chia", CH_SCHEDULE, 1,
              "static: equal chunks, dynamic: atomic work counter"),
-    P_INT("block_kb", "Block size (KB)", 1, 1024, 64, 16, "only for the blocks workload"),
+    P_INT("block_kb", "Kich thuoc khoi (KB)", 1, 1024, 64, 16, "only for the blocks workload"),
 };
 static const char *const D_COMPUTE[] = {
     "The same problem solved by one thread and by N threads; results must be identical.",
@@ -110,11 +110,11 @@ static int run_compute(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 3. race condition ---------------- */
 
 static const ts_param_def_t P_RACE[] = {
-    P_CHOICE("scenario", "Scenario", CH_SCENARIO, 0, "counter, inventory (overselling), bank"),
-    P_CHOICE("mode", "Mode", CH_RACE_MODE, 0,
+    P_CHOICE("scenario", "Tinh huong", CH_SCENARIO, 0, "counter, inventory (overselling), bank"),
+    P_CHOICE("mode", "Che do", CH_RACE_MODE, 0,
              "compare runs loadstore + mutex + atomic; unsafe = isolated UB experiment"),
-    P_INT("threads", "Threads", 2, TS_MAX_DEMO_THREADS, 4, 1, "concurrent threads"),
-    P_INT("iterations", "Operations per thread", 1, 10000000, 100000, 10000, ""),
+    P_INT("threads", "So thread", 2, TS_MAX_DEMO_THREADS, 4, 1, "concurrent threads"),
+    P_INT("iterations", "So thao tac moi thread", 1, 10000000, 100000, 10000, ""),
     P_INT("yield", "sched_yield every N ops", 0, 1000000, 64, 16,
           "widens the race window (0 = never)"),
 };
@@ -139,11 +139,11 @@ static int run_race(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 4. mutex ---------------- */
 
 static const ts_param_def_t P_MUTEX[] = {
-    P_INT("threads", "Threads", 1, TS_MAX_DEMO_THREADS, 6, 1, ""),
-    P_INT("iterations", "Critical sections per thread", 1, 100000, 40, 10, ""),
-    P_INT("hold_us", "Time inside (us)", 0, 200000, 3000, 500, "work inside the critical section"),
-    P_INT("think_us", "Time outside (us)", 0, 200000, 2000, 500, "work outside"),
-    P_CHOICE("mode", "Mode", CH_MTX_MODE, 0, "compare = none, lock, trylock one after another"),
+    P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 6, 1, ""),
+    P_INT("iterations", "So lan vao vung toi han", 1, 100000, 40, 10, ""),
+    P_INT("hold_us", "Thoi gian ben trong (us)", 0, 200000, 3000, 500, "work inside the critical section"),
+    P_INT("think_us", "Thoi gian ben ngoai (us)", 0, 200000, 2000, 500, "work outside"),
+    P_CHOICE("mode", "Che do", CH_MTX_MODE, 0, "compare = none, lock, trylock one after another"),
 };
 static const char *const D_MUTEX[] = {
     "pthread_mutex_init / lock / trylock / unlock / destroy (ERRORCHECK type).",
@@ -166,11 +166,11 @@ static int run_mutex(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 5. semaphore ---------------- */
 
 static const ts_param_def_t P_SEM[] = {
-    P_INT("threads", "Threads", 1, TS_MAX_DEMO_THREADS, 10, 1, ""),
-    P_INT("resources", "Resources (sem value)", 1, TS_MAX_RESOURCES, 3, 1, "pool size"),
-    P_INT("rounds", "Uses per thread", 1, 1000, 3, 1, ""),
-    P_INT("hold_ms", "Use time (ms)", 0, 5000, 120, 10, ""),
-    P_INT("think_ms", "Pause between uses (ms)", 0, 5000, 40, 10, ""),
+    P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 10, 1, ""),
+    P_INT("resources", "So tai nguyen", 1, TS_MAX_RESOURCES, 3, 1, "pool size"),
+    P_INT("rounds", "So lan su dung moi thread", 1, 1000, 3, 1, ""),
+    P_INT("hold_ms", "Thoi gian su dung (ms)", 0, 5000, 120, 10, ""),
+    P_INT("think_ms", "Nghi giua cac lan (ms)", 0, 5000, 40, 10, ""),
 };
 static const char *const D_SEM[] = {
     "Counting semaphore guarding a pool of N identical resources (sem_wait/sem_post).",
@@ -193,12 +193,12 @@ static int run_sem(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 6. condition variable ---------------- */
 
 static const ts_param_def_t P_CV[] = {
-    P_INT("waiters", "Waiting threads", 1, 32, 4, 1, ""),
-    P_INT("signals", "Tickets (signals)", 1, 1000, 8, 1, "phase 1: one signal per ticket"),
-    P_INT("timeout_ms", "Timed wait (ms)", 10, 10000, 500, 50, "phase 3: pthread_cond_timedwait"),
-    P_INT("false_wakeups", "False wakeups", 0, 100, 3, 1,
+    P_INT("waiters", "So thread cho", 1, 32, 4, 1, ""),
+    P_INT("signals", "So tin hieu", 1, 1000, 8, 1, "phase 1: one signal per ticket"),
+    P_INT("timeout_ms", "Thoi gian cho (ms)", 10, 10000, 500, 50, "phase 3: pthread_cond_timedwait"),
+    P_INT("false_wakeups", "So lan danh thuc gia", 0, 100, 3, 1,
           "phase 4: broadcasts while the predicate is false"),
-    P_INT("delay", "Step delay (ms)", 0, 1000, 80, 10, "pacing for the visualization"),
+    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 80, 10, "pacing for the visualization"),
 };
 static const char *const D_CV[] = {
     "pthread_cond_wait / timedwait / signal / broadcast with a while-loop predicate.",
@@ -221,13 +221,13 @@ static int run_cv(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 7. producer-consumer ---------------- */
 
 static const ts_param_def_t P_PC[] = {
-    P_INT("producers", "Producers", 1, 32, 3, 1, ""),
-    P_INT("consumers", "Consumers", 1, 32, 2, 1, ""),
-    P_INT("buffer", "Buffer size", 1, 4096, 8, 1, "capacity of the circular buffer"),
-    P_INT("items", "Items to transfer", 1, 5000000, 120, 10, ""),
-    P_INT("produce_us", "Produce time (us)", 0, 1000000, 20000, 5000, ""),
-    P_INT("consume_us", "Consume time (us)", 0, 1000000, 35000, 5000, ""),
-    P_CHOICE("sync", "Synchronization", CH_PC_SYNC, 0,
+    P_INT("producers", "So producer", 1, 32, 3, 1, ""),
+    P_INT("consumers", "So consumer", 1, 32, 2, 1, ""),
+    P_INT("buffer", "Kich thuoc bo dem", 1, 4096, 8, 1, "capacity of the circular buffer"),
+    P_INT("items", "So muc can truyen", 1, 5000000, 120, 10, ""),
+    P_INT("produce_us", "Thoi gian tao (us)", 0, 1000000, 20000, 5000, ""),
+    P_INT("consume_us", "Thoi gian xu ly (us)", 0, 1000000, 35000, 5000, ""),
+    P_CHOICE("sync", "Dong bo", CH_PC_SYNC, 0,
              "condvar: mutex + not_full/not_empty, semaphore: empty/full counters"),
 };
 static const char *const D_PC[] = {
@@ -251,13 +251,13 @@ static int run_pc(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 8. reader-writer ---------------- */
 
 static const ts_param_def_t P_RW[] = {
-    P_INT("readers", "Readers", 0, 32, 6, 1, ""),
-    P_INT("writers", "Writers", 0, 16, 2, 1, ""),
-    P_INT("ops", "Operations per thread", 1, 100000, 25, 5, ""),
-    P_INT("read_us", "Read time (us)", 0, 1000000, 20000, 5000, ""),
-    P_INT("write_us", "Write time (us)", 0, 1000000, 30000, 5000, ""),
-    P_INT("think_us", "Pause (us)", 0, 1000000, 10000, 5000, ""),
-    P_CHOICE("lock", "Lock", CH_RW_LOCK, 0, "compare = rwlock then plain mutex"),
+    P_INT("readers", "So reader", 0, 32, 6, 1, ""),
+    P_INT("writers", "So writer", 0, 16, 2, 1, ""),
+    P_INT("ops", "So thao tac moi thread", 1, 100000, 25, 5, ""),
+    P_INT("read_us", "Thoi gian doc (us)", 0, 1000000, 20000, 5000, ""),
+    P_INT("write_us", "Thoi gian ghi (us)", 0, 1000000, 30000, 5000, ""),
+    P_INT("think_us", "Thoi gian nghi (us)", 0, 1000000, 10000, 5000, ""),
+    P_CHOICE("lock", "Khoa", CH_RW_LOCK, 0, "compare = rwlock then plain mutex"),
 };
 static const char *const D_RW[] = {
     "pthread_rwlock: many concurrent readers, writers exclusive.",
@@ -280,13 +280,13 @@ static int run_rw(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 9. deadlock ---------------- */
 
 static const ts_param_def_t P_DL[] = {
-    P_CHOICE("strategy", "Strategy", CH_DL, 0,
+    P_CHOICE("strategy", "Chien luoc", CH_DL, 0,
              "detect: wait-for graph, ordering, trylock+backoff, timeout, process (isolated)"),
-    P_INT("threads", "Threads (philosophers)", 2, TS_DL_MAX_THREADS, 3, 1, ""),
-    P_INT("rounds", "Rounds per thread", 1, 100, 3, 1, ""),
-    P_INT("hold_ms", "Lock hold time (ms)", 0, 2000, 100, 10, ""),
+    P_INT("threads", "So thread", 2, TS_DL_MAX_THREADS, 3, 1, ""),
+    P_INT("rounds", "So vong moi thread", 1, 100, 3, 1, ""),
+    P_INT("hold_ms", "Thoi gian giu khoa (ms)", 0, 2000, 100, 10, ""),
     P_INT("watchdog_ms", "Watchdog (ms)", 100, 10000, 2000, 100, "process: kill after"),
-    P_INT("timeout_ms", "Lock timeout (ms)", 10, 5000, 150, 10, "timeout strategy"),
+    P_INT("timeout_ms", "Gioi han cho khoa (ms)", 10, 5000, 150, 10, "timeout strategy"),
 };
 static const char *const D_DL[] = {
     "Circular wait between threads: detection with a wait-for graph, prevention by",
@@ -309,12 +309,12 @@ static int run_dl(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 10. thread pool ---------------- */
 
 static const ts_param_def_t P_POOL[] = {
-    P_INT("workers", "Worker threads", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
-    P_INT("queue", "Queue capacity", 1, 4096, 16, 4, ""),
-    P_INT("tasks", "Tasks", 1, 100000, 200, 50, ""),
-    P_CHOICE("type", "Task type", CH_POOL_TYPE, 3, ""),
-    P_INT("scale", "Work per task (scale)", 1, 100, 10, 1, ""),
-    P_BOOL("nonblocking", "Non-blocking submit", 0, "EAGAIN + retry instead of blocking"),
+    P_INT("workers", "So worker", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
+    P_INT("queue", "Suc chua hang doi", 1, 4096, 16, 4, ""),
+    P_INT("tasks", "So task", 1, 100000, 200, 50, ""),
+    P_CHOICE("type", "Loai task", CH_POOL_TYPE, 3, ""),
+    P_INT("scale", "Cong viec moi task", 1, 100, 10, 1, ""),
+    P_BOOL("nonblocking", "Gui khong cho", 0, "EAGAIN + retry instead of blocking"),
 };
 static const char *const D_POOL[] = {
     "Fixed worker threads, bounded task queue, blocking/non-blocking submit,",
@@ -337,11 +337,11 @@ static int run_pool(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 11. concurrent task processing system ---------------- */
 
 const ts_param_def_t TS_TASK_SYSTEM_PARAMS[] = {
-    P_INT("workers", "Worker threads", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
-    P_INT("queue", "Task queue capacity", 1, 4096, 16, 4, ""),
-    P_INT("io_limit", "Concurrent file tasks (sem)", 1, 64, 2, 1, ""),
-    P_INT("max_tasks", "Task registry size", 1, TS_TASK_ABS_MAX, TS_TASK_DEFAULT_MAX, 1024, ""),
-    P_INT("demo_tasks", "Tasks in demo / batch", 1, 100000, 40, 10,
+    P_INT("workers", "So worker", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
+    P_INT("queue", "Suc chua hang doi task", 1, 4096, 16, 4, ""),
+    P_INT("io_limit", "So task tep dong thoi", 1, 64, 2, 1, ""),
+    P_INT("max_tasks", "Suc chua danh sach task", 1, TS_TASK_ABS_MAX, TS_TASK_DEFAULT_MAX, 1024, ""),
+    P_INT("demo_tasks", "So task trong demo", 1, 100000, 40, 10,
           "tasks submitted by the automatic demo and by the batch key"),
 };
 const int TS_TASK_SYSTEM_PARAM_COUNT = (int)TS_ARRAY_LEN(TS_TASK_SYSTEM_PARAMS);
@@ -425,12 +425,12 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 12. benchmark ---------------- */
 
 static const ts_param_def_t P_BENCH[] = {
-    P_CHOICE("preset", "Workload preset", CH_PRESET, 0, "quick: seconds, full: larger inputs"),
-    P_INT("runs", "Measured runs", 1, 50, 3, 1, "plus one warm-up run"),
-    P_INT("max_threads", "Max threads", 1, TS_MAX_DEMO_THREADS, 8, 1,
+    P_CHOICE("preset", "Cau hinh cong viec", CH_PRESET, 0, "quick: seconds, full: larger inputs"),
+    P_INT("runs", "So lan do", 1, 50, 3, 1, "plus one warm-up run"),
+    P_INT("max_threads", "So thread toi da", 1, TS_MAX_DEMO_THREADS, 8, 1,
           "thread counts 1, 2, 4, ... up to this value"),
-    P_CHOICE("suites", "Suites", CH_SUITES, 0, ""),
-    P_BOOL("csv", "Export CSV", 1, "results/benchmark_<timestamp>.csv"),
+    P_CHOICE("suites", "Nhom benchmark", CH_SUITES, 0, ""),
+    P_BOOL("csv", "Xuat CSV", 1, "results/benchmark_<timestamp>.csv"),
 };
 static const char *const D_BENCH[] = {
     "Single vs multi-thread, mutex vs atomic, pool vs thread-per-task, producer-consumer.",
@@ -478,8 +478,8 @@ static int run_sysinfo(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 14. logs ---------------- */
 
 static const ts_param_def_t P_LOGS[] = {
-    P_INT("lines", "Lines to show", 1, 1000, 40, 10, ""),
-    P_CHOICE("level", "Minimum level", CH_LEVEL, 0, ""),
+    P_INT("lines", "So dong hien thi", 1, 1000, 40, 10, ""),
+    P_CHOICE("level", "Muc toi thieu", CH_LEVEL, 0, ""),
 };
 static const char *const D_LOGS[] = {
     "Thread-safe logger: every line has time, level, logical thread and module.",
