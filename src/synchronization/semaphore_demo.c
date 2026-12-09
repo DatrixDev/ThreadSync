@@ -328,15 +328,15 @@ int semdemo_self_test(char *msg, size_t len)
 void semdemo_report(const semdemo_config_t *cfg, const semdemo_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Configuration");
-    report_kv(rep, "Threads", "%d", cfg->threads);
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "So thread", "%d", cfg->threads);
     report_kv(rep, "Resources (sem_init value)", "%d", cfg->resources);
     report_kv(rep, "Uses per thread", "%d", cfg->rounds);
     report_kv(rep, "Hold / think time", "%d ms / %d ms", cfg->hold_ms, cfg->think_ms);
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled: values are partial");
 
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     report_kv(rep, "Acquisitions", "%ld / %ld", res->acquisitions, res->expected_acquisitions);
     report_kv(rep, "Immediate (sem_trywait ok)", "%ld", res->immediate);
     report_kv(rep, "Had to wait (sem_wait)", "%ld", res->contended);
@@ -347,11 +347,11 @@ void semdemo_report(const semdemo_config_t *cfg, const semdemo_result_t *res, ts
     report_kv(rep, "Average / max wait", "%.2f ms / %.2f ms", avg, ts_ns_to_ms(res->wait_ns_max));
     report_kv(rep, "Resource utilization", "%.1f %%", res->utilization * 100.0);
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
-    report_kv(rep, "Total time", "%s", buf);
+    report_kv(rep, "Tong thoi gian", "%s", buf);
     for (int r = 0; r < cfg->resources; r++)
         report_kv(rep, r == 0 ? "Uses per resource" : "", "R%d: %ld", r, res->slot_uses[r]);
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     report_check(rep, res->limit_respected, "never more than %d threads used resources at once",
                  cfg->resources);
     report_check(rep, res->slot_errors == 0, "a free resource unit always existed after "

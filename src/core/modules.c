@@ -369,7 +369,7 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
     if (rc != 0)
         return rc;
     monitor_set_status("scripted demo: %ld tasks", demo);
-    report_header(rep, "Scripted session (same commands as the interactive shell)");
+    report_header(rep, "Phien chay script");
     char batch[48], cancel1[32], cancel2[32];
     snprintf(batch, sizeof batch, "batch %ld mixed", demo);
     /* ids are deterministic: 1..demo = batch, demo+1 = file, demo+2 = text.
@@ -403,8 +403,8 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
     if (missing_id > 0 && taskmgr_get(tm, missing_id, &missing) == 0)
         failed_found = missing.status == TASK_FAILED || missing.status == TASK_CANCELLED;
 
-    report_header(rep, "Self-checks");
-    report_kv(rep, "Session time", "%.1f ms", ms);
+    report_header(rep, "Tu kiem tra");
+    report_kv(rep, "Thoi gian phien", "%.1f ms", ms);
     report_check(rep, st.submitted == st.completed + st.failed + st.cancelled,
                  "every task reached a final state (%llu = %llu + %llu + %llu)",
                  (unsigned long long)st.submitted, (unsigned long long)st.completed,
@@ -493,7 +493,7 @@ static int run_logs(const ts_param_values_t *v, ts_report_t *rep)
     if (entries == NULL)
         return ENOMEM;
     size_t n = logger_snapshot(entries, want, min);
-    report_kv(rep, "Log file", "%s", logger_file_path() ? logger_file_path() : "(none)");
+    report_kv(rep, "Tep nhat ky", "%s", logger_file_path() ? logger_file_path() : "(none)");
     report_kv(rep, "Entries this session", "debug %llu, info %llu, warn %llu, error %llu",
               (unsigned long long)logger_total_count(TS_LOG_DEBUG),
               (unsigned long long)logger_total_count(TS_LOG_INFO),
@@ -501,13 +501,13 @@ static int run_logs(const ts_param_values_t *v, ts_report_t *rep)
               (unsigned long long)logger_total_count(TS_LOG_ERROR));
     /* The module run itself logs one line: hide it when it is the only one. */
     if (n > 1 || (n == 1 && strcmp(entries[0].module, MOD) != 0)) {
-        report_header(rep, "Most recent entries (this session)");
+        report_header(rep, "Nhat ky gan day trong phien");
         for (size_t i = 0; i < n; i++)
             report_line(rep, RPT_TABLE_ROW, "%s %-5s %-12.12s %-10.10s %s", entries[i].time_text,
                         logger_level_name(entries[i].level), entries[i].thread,
                         entries[i].module, entries[i].message);
     } else if (logger_file_path() != NULL) {
-        report_header(rep, "Tail of %s", logger_file_path());
+        report_header(rep, "Cuoi tep %s", logger_file_path());
         logger_flush();
         FILE *fp = fopen(logger_file_path(), "r");
         if (fp == NULL) {

@@ -31,7 +31,7 @@
 #include <unistd.h>
 #endif
 
-#define MOD "Threads"
+#define MOD "So thread"
 #define WORK_STEPS 10
 
 typedef struct {
@@ -432,7 +432,7 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
 void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_report_t *rep)
 {
     char buf[64];
-    report_header(rep, "Configuration");
+    report_header(rep, "Cau hinh");
     report_kv(rep, "Threads requested", "%d", cfg->thread_count);
     report_kv(rep, "Iterations per thread", "%ld", cfg->iterations);
     report_kv(rep, "Work of thread i", "sum_{k=1..n} k*i = i*n(n+1)/2");
@@ -460,7 +460,7 @@ void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_re
                     t->result_received ? buf : "-");
     }
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     if (res->cancelled) {
         report_line(rep, RPT_WARN, "Run cancelled by the user: results are partial");
     } else {

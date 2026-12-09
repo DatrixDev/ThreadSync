@@ -348,8 +348,8 @@ int race_run(const race_config_t *cfg, race_result_t *res)
 
 void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Configuration");
-    report_kv(rep, "Scenario", "%s", race_scenario_name(cfg->scenario));
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Tinh huong", "%s", race_scenario_name(cfg->scenario));
     report_kv(rep, "Threads x operations", "%d x %ld", cfg->threads, cfg->iterations);
     if (cfg->yield_every > 0)
         report_kv(rep, "Race window", "sched_yield() between load and store every %d ops",
@@ -359,7 +359,7 @@ void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled: values are partial");
 
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     if (cfg->scenario == RACE_INVENTORY)
         report_line(rep, RPT_TABLE_HEAD, "%-20s %10s %10s %10s %9s %10s", "MODE", "STOCK",
                     "SOLD", "OVERSOLD", "ERROR %", "TIME ms");

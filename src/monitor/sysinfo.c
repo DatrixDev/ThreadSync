@@ -181,7 +181,7 @@ void sysinfo_report(ts_report_t *rep)
 {
     char buf[160];
 
-    report_header(rep, "Application");
+    report_header(rep, "Ung dung");
     feature(rep, "Version", TS_APP_VERSION);
     feature(rep, "Built", __DATE__ " " __TIME__);
 #if defined(__VERSION__)
@@ -196,11 +196,11 @@ void sysinfo_report(ts_report_t *rep)
     feature(rep, "Curses TUI", tui_compiled_in() ? "compiled in" : "not compiled (TS_NO_CURSES)");
     feature(rep, "fork()/exec process demos", TS_HAVE_FORK ? "available" : "not on this host");
 
-    report_header(rep, "Operating system");
+    report_header(rep, "He dieu hanh");
     ts_os_description(buf, sizeof buf);
     feature(rep, "System (uname)", buf);
-    report_kv(rep, "Online CPUs (sysconf)", "%d", ts_cpu_count());
-    report_kv(rep, "Process id", "%ld", ts_process_id());
+    report_kv(rep, "So CPU hoat dong", "%d", ts_cpu_count());
+    report_kv(rep, "ID tien trinh", "%ld", ts_process_id());
 #if TS_HOST_IS_WINDOWS
     report_line(rep, RPT_WARN, "Development host (Windows/MinGW): the target system is NetBSD.");
 #endif
@@ -213,9 +213,9 @@ void sysinfo_report(ts_report_t *rep)
         pthread_attr_getstacksize(&attr, &stack);
         pthread_attr_destroy(&attr);
     }
-    report_kv(rep, "Default thread stack size", "%zu KB", stack / 1024);
+    report_kv(rep, "Kich thuoc stack mac dinh", "%zu KB", stack / 1024);
 
-    report_header(rep, "POSIX feature macros (<unistd.h>)");
+    report_header(rep, "Cac macro POSIX (<unistd.h>)");
 #if defined(_POSIX_VERSION)
     report_kv(rep, "_POSIX_VERSION", "%ld", (long)_POSIX_VERSION);
 #else
@@ -254,7 +254,7 @@ void sysinfo_report(ts_report_t *rep)
     report_line(rep, RPT_NOTE, "A macro that is 'not defined' does not prove the feature is "
                                "missing: the live checks below are what counts.");
 
-    report_header(rep, "Live checks of the facilities used by ThreadSync");
+    report_header(rep, "Kiem tra cac chuc nang ThreadSync su dung");
     struct {
         bool (*fn)(char *, size_t);
     } checks[] = { { check_monotonic }, { check_cond_timedwait }, { check_rwlock },

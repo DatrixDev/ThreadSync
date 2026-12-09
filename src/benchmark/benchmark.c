@@ -709,7 +709,7 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
         snprintf(one, sizeof one, "%s%d", i ? "," : "", cfg->thread_counts[i]);
         strncat(counts, one, sizeof counts - strlen(counts) - 1);
     }
-    report_header(rep, "Configuration");
+    report_header(rep, "Cau hinh");
     report_kv(rep, "CPU cores reported by sysconf", "%d", res->cpu_count);
     report_kv(rep, "Runs per configuration", "%d measured + %d warm-up", cfg->runs, cfg->warmup);
     report_kv(rep, "Thread counts", "%s", counts);
@@ -747,7 +747,7 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
             unverified++;
     }
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     report_check(rep, unverified == 0, "every concurrent result equals the sequential result "
                                        "(%d mismatch)", unverified);
     if (cfg->write_csv) {
@@ -758,7 +758,7 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
                          res->csv_path[0] ? res->csv_path : "no rows");
     }
 
-    report_header(rep, "How to read these numbers");
+    report_header(rep, "Cach doc ket qua");
     report_line(rep, RPT_NOTE, "compute: speedup = single-thread mean / multi-thread mean; "
                                "efficiency = speedup / threads.");
     report_line(rep, RPT_NOTE, "sync: speedup is relative to an unsynchronized single-thread "

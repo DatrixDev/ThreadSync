@@ -172,7 +172,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
             monitor_set_cells("Task queue (head first)", cells, shown, 0, snap.queue.peek_count);
             monitor_set_gauge(0, "Queue length", (long)snap.queue.count, (long)snap.queue.capacity);
             monitor_set_gauge(1, "Busy workers", snap.busy, snap.workers);
-            monitor_set_gauge(2, "Completed", (long)snap.completed, cfg->tasks);
+            monitor_set_gauge(2, "Hoan thanh", (long)snap.completed, cfg->tasks);
         }
     }
     monitor_set_status("waiting for all tasks (pool_wait_idle)");
@@ -224,22 +224,22 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
 void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_report_t *rep)
 {
     static const char *const TYPES[] = { "prime", "sum", "checksum", "mixed" };
-    report_header(rep, "Configuration");
-    report_kv(rep, "Worker threads", "%d", cfg->workers);
-    report_kv(rep, "Task queue capacity", "%d", cfg->queue_capacity);
-    report_kv(rep, "Tasks / type / work scale", "%d / %s / %d", cfg->tasks, TYPES[cfg->type],
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "So worker", "%d", cfg->workers);
+    report_kv(rep, "Suc chua hang doi", "%d", cfg->queue_capacity);
+    report_kv(rep, "Task / loai / khoi luong", "%d / %s / %d", cfg->tasks, TYPES[cfg->type],
               cfg->work_scale);
-    report_kv(rep, "Submission", "%s", cfg->nonblocking ? "non-blocking (EAGAIN + retry)"
+    report_kv(rep, "Gui task", "%s", cfg->nonblocking ? "non-blocking (EAGAIN + retry)"
                                                         : "blocking (back-pressure)");
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled: not all tasks were submitted");
 
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     report_kv(rep, "Submitted / completed / failed", "%llu / %llu / %llu",
               (unsigned long long)res->submitted, (unsigned long long)res->completed,
               (unsigned long long)res->failed);
-    report_kv(rep, "Total time", "%.2f ms", res->total_ms);
-    report_kv(rep, "Throughput", "%.1f tasks/s", res->throughput);
+    report_kv(rep, "Tong thoi gian", "%.2f ms", res->total_ms);
+    report_kv(rep, "Thong luong", "%.1f tasks/s", res->throughput);
     report_kv(rep, "Average / max queue wait", "%.3f ms / %.3f ms", res->avg_wait_ms,
               res->max_wait_ms);
     report_kv(rep, "Average execution time", "%.3f ms", res->avg_exec_ms);
@@ -252,7 +252,7 @@ void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_repor
         report_kv(rep, i == 0 ? "Tasks per worker" : "", "Worker-%02d: %llu", i + 1,
                   (unsigned long long)res->per_worker[i]);
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     report_check(rep, res->missing == 0, "no task lost (missing: %llu)",
                  (unsigned long long)res->missing);
     report_check(rep, res->duplicates == 0, "no task executed twice");

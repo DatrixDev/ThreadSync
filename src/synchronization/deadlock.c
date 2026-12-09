@@ -487,7 +487,7 @@ static void *watchdog_main(void *p)
         int cycle[DL_MAX_NODES];
         int len = dl_wfg_find_cycle(&g, cycle, DL_MAX_NODES);
         monitor_set_gauge(0, "Wait-for edges", edges, s->n);
-        monitor_set_gauge(1, "Deadlocks detected", s->detections, 10);
+        monitor_set_gauge(1, "So deadlock", s->detections, 10);
         if (len == 0) {
             confirmations = 0;
             last_signature = 0;
@@ -855,24 +855,24 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
 void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Configuration");
-    report_kv(rep, "Strategy", "%s", dl_strategy_name(cfg->strategy));
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Chien luoc", "%s", dl_strategy_name(cfg->strategy));
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
     if (cfg->strategy == DL_PROCESS) {
-        report_kv(rep, "Watchdog timeout", "%d ms", cfg->watchdog_ms);
+        report_kv(rep, "Thoi gian watchdog", "%d ms", cfg->watchdog_ms);
         if (!res->process_supported) {
             report_line(rep, RPT_WARN, "fork()/exec() not available on this development host; "
                                        "this strategy runs on NetBSD/POSIX only.");
             return;
         }
-        report_header(rep, "Isolated child process");
-        report_kv(rep, "Child PID", "%ld", res->child_pid);
+        report_header(rep, "Tien trinh con tach biet");
+        report_kv(rep, "PID tien trinh con", "%ld", res->child_pid);
         for (int i = 0; i < res->child_lines && i < (int)TS_ARRAY_LEN(res->child_log); i++)
-            report_kv(rep, i == 0 ? "Child output" : "", "%s", res->child_log[i]);
-        report_kv(rep, "Child exit status", "%d%s", res->child_exit_code,
+            report_kv(rep, i == 0 ? "Dau ra tien trinh con" : "", "%s", res->child_log[i]);
+        report_kv(rep, "Ma thoat tien trinh con", "%d%s", res->child_exit_code,
                   res->child_killed ? " (128+SIGKILL)" : "");
         report_kv(rep, "Parent total time", "%s", buf);
-        report_header(rep, "Self-checks");
+        report_header(rep, "Tu kiem tra");
         report_check(rep, res->deadlock_formed, "real deadlock (plain pthread_mutex_lock) detected "
                                              "by the watchdog and the child was killed");
         report_check(rep, true, "the main program was never blocked (finished in %s)", buf);
@@ -889,7 +889,7 @@ void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled or a thread could not be created");
 
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     report_kv(rep, "Rounds completed", "%ld / %ld", res->rounds_completed, res->rounds_expected);
     report_kv(rep, "Cycles detected (WFG)", "%d", res->detections);
     if (res->detections > 0) {
@@ -899,9 +899,9 @@ void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
     report_kv(rep, "Victims selected / aborts", "%d / %ld", res->victims, res->aborts);
     report_kv(rep, "trylock retries", "%ld", res->retries);
     report_kv(rep, "timedlock timeouts", "%ld", res->timeouts);
-    report_kv(rep, "Total time", "%s", buf);
+    report_kv(rep, "Tong thoi gian", "%s", buf);
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     report_check(rep, true, "program did not hang: every thread was joined (%s)", buf);
     switch (cfg->strategy) {
     case DL_DETECT:

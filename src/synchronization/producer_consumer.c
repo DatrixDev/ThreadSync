@@ -131,8 +131,8 @@ static void publish_buffer_locked(pc_shared_t *sh)
     monitor_set_cells("Bounded buffer (circular queue)", cells, shown, (int)sh->ring.head,
                       (int)sh->ring.tail);
     monitor_set_gauge(0, "Buffer fill", (long)count, (long)cap);
-    monitor_set_gauge(1, "Produced", atomic_load(&sh->produced), sh->total);
-    monitor_set_gauge(2, "Consumed", atomic_load(&sh->consumed), sh->total);
+    monitor_set_gauge(1, "Da tao", atomic_load(&sh->produced), sh->total);
+    monitor_set_gauge(2, "Da xu ly", atomic_load(&sh->consumed), sh->total);
 }
 
 static void note_fill_locked(pc_shared_t *sh)
@@ -427,8 +427,8 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
 void pc_report(const pc_config_t *cfg, const pc_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Configuration");
-    report_kv(rep, "Producers / consumers", "%d / %d", cfg->producers, cfg->consumers);
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Producer / consumer", "%d / %d", cfg->producers, cfg->consumers);
     report_kv(rep, "Buffer size (circular queue)", "%d", cfg->buffer_size);
     report_kv(rep, "Total items", "%ld", cfg->items);
     report_kv(rep, "Produce / consume time", "%d us / %d us", cfg->produce_us, cfg->consume_us);
@@ -436,15 +436,15 @@ void pc_report(const pc_config_t *cfg, const pc_result_t *res, ts_report_t *rep)
     if (res->cancelled)
         report_line(rep, RPT_WARN, "Run cancelled: producers stopped early, buffer drained");
 
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     report_kv(rep, "Produced / consumed", "%ld / %ld", res->produced, res->consumed);
     report_kv(rep, "Lost / duplicated items", "%ld / %ld", res->lost, res->duplicates);
     report_kv(rep, "Maximum buffer fill", "%d / %d", res->max_fill, cfg->buffer_size);
     report_kv(rep, "Producer waits (buffer full)", "%ld", res->producer_waits);
     report_kv(rep, "Consumer waits (buffer empty)", "%ld", res->consumer_waits);
-    report_kv(rep, "Throughput", "%.1f items/s", res->throughput);
+    report_kv(rep, "Thong luong", "%.1f items/s", res->throughput);
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
-    report_kv(rep, "Total time", "%s", buf);
+    report_kv(rep, "Tong thoi gian", "%s", buf);
     for (int i = 0; i < cfg->producers; i++)
         report_kv(rep, i == 0 ? "Items per producer" : "", "Producer-%02d: %ld", i + 1,
                   res->per_producer[i]);
@@ -452,7 +452,7 @@ void pc_report(const pc_config_t *cfg, const pc_result_t *res, ts_report_t *rep)
         report_kv(rep, i == 0 ? "Items per consumer" : "", "Consumer-%02d: %ld", i + 1,
                   res->per_consumer[i]);
 
-    report_header(rep, "Self-checks");
+    report_header(rep, "Tu kiem tra");
     report_check(rep, res->max_fill <= cfg->buffer_size, "never wrote into a full buffer");
     report_check(rep, res->lost == 0, "no item lost");
     report_check(rep, res->duplicates == 0, "no item processed twice");

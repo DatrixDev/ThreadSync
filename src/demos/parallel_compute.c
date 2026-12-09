@@ -361,8 +361,8 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
 
 void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Configuration");
-    report_kv(rep, "Workload", "%s", pcomp_workload_name(cfg->workload));
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Cong viec", "%s", pcomp_workload_name(cfg->workload));
     report_kv(rep, "Work units", "%llu", (unsigned long long)res->work_units);
     report_kv(rep, "Threads (multi mode)", "%d", cfg->threads);
     report_kv(rep, "Schedule", "%s", cfg->schedule == PCOMP_STATIC ? "static" : "dynamic");
@@ -374,7 +374,7 @@ void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_repor
         report_line(rep, RPT_WARN, "Run cancelled: results are incomplete");
         return;
     }
-    report_header(rep, "Results");
+    report_header(rep, "Ket qua");
     report_kv(rep, "Single-thread result", "%llu", (unsigned long long)res->single_value);
     report_kv(rep, "Multi-thread result", "%llu", (unsigned long long)res->multi_value);
     report_check(rep, res->match, "single-thread and multi-thread results are identical");

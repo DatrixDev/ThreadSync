@@ -366,8 +366,8 @@ int rw_run(const rw_config_t *cfg, rw_result_t *res)
 
 void rw_report(const rw_config_t *cfg, const rw_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Configuration");
-    report_kv(rep, "Readers / writers", "%d / %d", cfg->readers, cfg->writers);
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Reader / writer", "%d / %d", cfg->readers, cfg->writers);
     report_kv(rep, "Operations per thread", "%d", cfg->ops);
     report_kv(rep, "Read / write / think time", "%d / %d / %d us", cfg->read_us, cfg->write_us,
               cfg->think_us);

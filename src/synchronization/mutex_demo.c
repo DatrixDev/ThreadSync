@@ -289,7 +289,7 @@ int mtx_run(const mtx_config_t *cfg, mtx_result_t *res)
 
 void mtx_report(const mtx_config_t *cfg, const mtx_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Configuration");
+    report_header(rep, "Cau hinh");
     report_kv(rep, "Threads x entries", "%d x %d", cfg->threads, cfg->iterations);
     report_kv(rep, "Hold time in critical section", "%d us", cfg->hold_us);
     report_kv(rep, "Non-critical work", "%d us", cfg->think_us);

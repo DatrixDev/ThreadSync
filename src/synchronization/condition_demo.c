@@ -410,9 +410,9 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
 
 void cvdemo_report(const cvdemo_config_t *cfg, const cvdemo_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Configuration");
-    report_kv(rep, "Waiters per phase", "%d", cfg->waiters);
-    report_kv(rep, "Clock of timed waits", "%s", res->monotonic_clock
+    report_header(rep, "Cau hinh");
+    report_kv(rep, "Thread cho moi giai doan", "%d", cfg->waiters);
+    report_kv(rep, "Dong ho cho co gioi han", "%s", res->monotonic_clock
                                                      ? "CLOCK_MONOTONIC (condattr_setclock)"
                                                      : "CLOCK_REALTIME (default)");
     if (res->cancelled)

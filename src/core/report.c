@@ -97,8 +97,8 @@ void report_print(const ts_report_t *rep, FILE *out)
         }
     }
     if (rep->truncated)
-        fprintf(out, "  ... (report truncated)\n");
-    fprintf(out, "\nSelf-checks: %d passed, %d failed\n", rep->checks_passed,
+        fprintf(out, "  ... (bao cao bi cat)\n");
+    fprintf(out, "\nTu kiem tra: %d dat, %d khong dat\n", rep->checks_passed,
             rep->checks_failed);
     fflush(out);
 }
