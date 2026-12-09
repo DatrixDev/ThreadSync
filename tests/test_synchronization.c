@@ -7,6 +7,7 @@
  * asserted; only properties that must hold for a correct program are.
  */
 #include "test_framework.h"
+#include "runtime.h"
 
 #include "condition_demo.h"
 #include "deadlock.h"
@@ -167,7 +168,7 @@ static void test_deadlock(void)
     dl_result_t *pr = calloc(1, sizeof *pr);
     int rc = dl_run(&pc, pr);
     if (pr->process_supported)
-        TF_CHECK(rc == 0 && pr->process_ran && pr->child_killed,
+        TF_CHECK(rc == 0 && pr->process_ran && pr->deadlock_formed,
                  "real deadlock isolated in a child process and killed by the watchdog");
     else
         printf("  [SKIP] isolated process deadlock needs fork()/exec (not on this host)\n");
@@ -202,6 +203,8 @@ static void test_lock_order_and_barrier(void)
 
 int main(void)
 {
+    char *program[] = { "./threadsync" };
+    runtime_init(1, program);
     tf_begin("test_synchronization", 180);
     test_race();
     test_mutex();

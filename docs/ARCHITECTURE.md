@@ -60,7 +60,7 @@ Every module exposes the same shape of API: `xxx_default_config`, `xxx_validate`
 | Pool workers | `thread_pool.c` | execute tasks |
 | Test watchdog | `tests/test_framework.h` | aborts a test binary that runs too long |
 
-Signal handlers (SIGINT, SIGTERM) only set a `volatile sig_atomic_t` flag (async-signal-safe). Every waiting loop in the program uses either a time slice (`ts_pause_ms` sleeps in 10 ms slices) or a timed wait, so it notices the flag quickly. Threads are never killed or cancelled: they finish cooperatively and are always joined.
+Signal handlers (SIGINT, SIGTERM) only set a `lock-free atomic integer` flag (async-signal-safe). Every waiting loop in the program uses either a time slice (`ts_pause_ms` sleeps in 10 ms slices) or a timed wait, so it notices the flag quickly. Threads are never killed or cancelled: they finish cooperatively and are always joined.
 
 ## 3. How the UI observes threads without disturbing them
 

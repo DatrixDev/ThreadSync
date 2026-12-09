@@ -41,7 +41,7 @@ make test       # unit tests + CLI smoke tests, PASS/FAIL per line
 | `make run` | build, then start `./threadsync` |
 | `make debug` | `./threadsync-debug`: `-O0 -g -DTS_DEBUG_BUILD`, for gdb |
 | `make cli` | `./threadsync-cli`: compiled with `-DTS_NO_CURSES`, no curses library needed |
-| `make tests` | builds the 5 unit-test programs in `tests/` |
+| `make tests` | builds the 6 unit-test programs in `tests/` |
 | `make test` | builds `./threadsync` and the tests, then runs `sh scripts/run_tests.sh` |
 | `make benchmark` | `./threadsync benchmark --quick` and writes a CSV to `results/` |
 | `make clean` | removes objects and executables |
@@ -128,3 +128,5 @@ No executable is included in the package: build it on the target machine.
 - **Task registry size:** the registry holds at most `max_tasks` records per session (default 8192, maximum 1 000 000). Further submissions are refused with `ENOSPC`.
 - **TUI size:** the TUI needs at least 80x24. Below that it shows a message instead of drawing.
 - **Benchmark noise:** the benchmark measures wall-clock time with `CLOCK_MONOTONIC`. Very short workloads are dominated by thread creation and noise, so the quick preset uses sizes large enough to be meaningful on typical hardware.
+
+See CODE_REVIEW_REPORT.md for current test results, lifecycle requirements and NetBSD verification status.

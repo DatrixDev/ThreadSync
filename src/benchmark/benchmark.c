@@ -236,10 +236,9 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
             pcomp_execute(data, t, sched, &value, &ns, NULL, NULL);
         int done = 0;
         for (int r = 0; r < cfg->runs && !stop_requested(res); r++) {
-            if (pcomp_execute(data, t, sched, &value, &ns, NULL, NULL) != 0) {
-                verified = false;
-                break;
-            }
+            rc = pcomp_execute(data, t, sched, &value, &ns, NULL, NULL);
+            if (rc != 0)
+                goto out;
             ms[done++] = ts_ns_to_ms(ns);
             if (value != expected)
                 verified = false;
@@ -253,7 +252,7 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
         fill_timing(row, ms, done);
         row->throughput = row->mean_ms > 0 ? (double)units / row->mean_ms / 1000.0 : 0;
         ts_strlcpy(row->throughput_unit, "Mitem/s", sizeof row->throughput_unit);
-        row->speedup = row->mean_ms > 0 ? baseline_ms / row->mean_ms : 0;
+        row->speedup = verified && row->mean_ms > 0 ? baseline_ms / row->mean_ms : 0;
         row->efficiency = row->speedup / t;
         row->completed = units;
         row->verified = verified;
@@ -262,7 +261,7 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
     }
 out:
     pcomp_free(data);
-    return 0;
+    return rc;
 }
 
 /* ---------------- suite 2: counter synchronization ---------------- */
@@ -357,7 +356,7 @@ static int counter_once(counter_mode_t mode, int threads, long total_ops, double
     return rc;
 }
 
-static void suite_sync(const bench_config_t *cfg, bench_result_t *res)
+static int suite_sync(const bench_config_t *cfg, bench_result_t *res)
 {
     char workload[48];
     double ms[50];
@@ -380,9 +379,9 @@ static void suite_sync(const bench_config_t *cfg, bench_result_t *res)
                 counter_once(variants[v].mode, t, cfg->counter_ops, &tmp, &cont, &run_ok);
             int done = 0;
             for (int r = 0; r < cfg->runs && !stop_requested(res); r++) {
-                if (counter_once(variants[v].mode, t, cfg->counter_ops, &ms[done], &cont,
-                                 &run_ok) != 0)
-                    run_ok = false;
+                int rc = counter_once(variants[v].mode, t, cfg->counter_ops, &ms[done], &cont, &run_ok);
+                if (rc != 0)
+                    return rc;
                 done++;
                 cont_total += cont;
                 ok = ok && run_ok;
@@ -391,20 +390,21 @@ static void suite_sync(const bench_config_t *cfg, bench_result_t *res)
                 break;
             bench_row_t *row = new_row(res, "sync", variants[v].name, t, workload);
             if (row == NULL)
-                return;
+                return ENOSPC;
             fill_timing(row, ms, done);
             if (variants[v].mode == CNT_PLAIN_SINGLE)
                 baseline_ms = row->mean_ms;
             row->throughput =
                 row->mean_ms > 0 ? (double)cfg->counter_ops / row->mean_ms / 1000.0 : 0;
             ts_strlcpy(row->throughput_unit, "Mops/s", sizeof row->throughput_unit);
-            row->speedup = row->mean_ms > 0 && baseline_ms > 0 ? baseline_ms / row->mean_ms : 0;
+            row->speedup = ok && row->mean_ms > 0 && baseline_ms > 0 ? baseline_ms / row->mean_ms : 0;
             row->efficiency = row->speedup / t;
             row->completed = (uint64_t)cfg->counter_ops;
             row->contention = done > 0 ? cont_total / (uint64_t)done : 0;
             row->verified = ok;
         }
     }
+    return 0;
 }
 
 /* ---------------- suite 3: thread pool vs thread-per-task ---------------- */
@@ -493,12 +493,12 @@ static int run_pool(small_task_t *tasks, long n, int threads, double *ms, double
     return rc;
 }
 
-static void suite_pool(const bench_config_t *cfg, bench_result_t *res)
+static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
 {
     long n = cfg->pool_tasks;
     small_task_t *tasks = calloc((size_t)n, sizeof *tasks);
     if (tasks == NULL)
-        return;
+        return ENOMEM;
     char workload[48];
     snprintf(workload, sizeof workload, "%ld small prime tasks", n);
     prepare_small_tasks(tasks, n);
@@ -524,8 +524,8 @@ static void suite_pool(const bench_config_t *cfg, bench_result_t *res)
                 int rc = variant == 0 ? run_thread_per_task(tasks, n, t, &ms[done])
                                       : run_pool(tasks, n, t, &ms[done], &wait_us);
                 if (rc != 0) {
-                    ok = false;
-                    break;
+                    free(tasks);
+                    return rc;
                 }
                 wait_sum += wait_us;
                 done++;
@@ -554,18 +554,19 @@ static void suite_pool(const bench_config_t *cfg, bench_result_t *res)
         for (int j = 0; j < res->count; j++) {
             bench_row_t *q = &res->rows[j];
             if (strcmp(q->suite, "pool") == 0 && strcmp(q->variant, "thread-per-task") == 0 &&
-                q->threads == p->threads && p->mean_ms > 0) {
+                p->verified && q->verified && q->threads == p->threads && p->mean_ms > 0) {
                 p->speedup = q->mean_ms / p->mean_ms;
                 q->speedup = 1.0;
             }
         }
     }
     free(tasks);
+    return 0;
 }
 
 /* ---------------- suite 4: producer-consumer throughput ---------------- */
 
-static void suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
+static int suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
 {
     char workload[48];
     snprintf(workload, sizeof workload, "%ld items, buffer 64", cfg->pc_items);
@@ -585,7 +586,10 @@ static void suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
                 pc_run(&pc, &pr);
             int done = 0;
             for (int r = 0; r < cfg->runs && !stop_requested(res); r++) {
-                if (pc_run(&pc, &pr) != 0 || pr.cancelled) {
+                int rc = pc_run(&pc, &pr);
+                if (rc != 0)
+                    return rc;
+                if (pr.cancelled) {
                     ok = false;
                     break;
                 }
@@ -600,7 +604,7 @@ static void suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
                      pc.producers, pc.consumers);
             bench_row_t *row = new_row(res, "prodcons", variant, t, workload);
             if (row == NULL)
-                return;
+                return ENOSPC;
             fill_timing(row, ms, done);
             row->throughput =
                 row->mean_ms > 0 ? (double)cfg->pc_items / row->mean_ms / 1000.0 : 0;
@@ -610,6 +614,7 @@ static void suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
             row->verified = ok;
         }
     }
+    return 0;
 }
 
 /* ---------------- driver ---------------- */
@@ -629,20 +634,23 @@ int bench_run(const bench_config_t *cfg, bench_result_t *res)
     LOG_INFO(MOD, "benchmark started: %d run(s) + %d warm-up, %d thread count(s), suites 0x%x",
              cfg->runs, cfg->warmup, cfg->thread_count_n, cfg->suites);
 
-    if ((cfg->suites & BENCH_SUITE_COMPUTE) && !stop_requested(res)) {
-        suite_compute(cfg, res, PCOMP_ARRAY_SUM, cfg->array_size, PCOMP_STATIC);
-        if (!stop_requested(res))
-            suite_compute(cfg, res, PCOMP_PRIME_COUNT, cfg->prime_limit, PCOMP_DYNAMIC);
+    int rc = 0;
+    if (rc == 0 && (cfg->suites & BENCH_SUITE_COMPUTE) && !stop_requested(res)) {
+        rc = suite_compute(cfg, res, PCOMP_ARRAY_SUM, cfg->array_size, PCOMP_STATIC);
+        if (rc == 0 && !stop_requested(res))
+            rc = suite_compute(cfg, res, PCOMP_PRIME_COUNT, cfg->prime_limit, PCOMP_DYNAMIC);
     }
-    if ((cfg->suites & BENCH_SUITE_SYNC) && !stop_requested(res))
-        suite_sync(cfg, res);
-    if ((cfg->suites & BENCH_SUITE_POOL) && !stop_requested(res))
-        suite_pool(cfg, res);
-    if ((cfg->suites & BENCH_SUITE_PRODCONS) && !stop_requested(res))
-        suite_prodcons(cfg, res);
+    if (rc == 0 && (cfg->suites & BENCH_SUITE_SYNC) && !stop_requested(res))
+        rc = suite_sync(cfg, res);
+    if (rc == 0 && (cfg->suites & BENCH_SUITE_POOL) && !stop_requested(res))
+        rc = suite_pool(cfg, res);
+    if (rc == 0 && (cfg->suites & BENCH_SUITE_PRODCONS) && !stop_requested(res))
+        rc = suite_prodcons(cfg, res);
 
     res->total_ns = ts_now_ns() - t0;
     monitor_set_enabled(monitor_was);
+    if (rc != 0)
+        return rc;
     if (res->cancelled)
         LOG_WARN(MOD, "benchmark cancelled: partial results only");
 

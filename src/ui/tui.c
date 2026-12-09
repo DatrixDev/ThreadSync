@@ -314,6 +314,7 @@ static void stop_run_blocking(void)
     TS_PT_CHECK(pthread_join(ui.run_thread, NULL));
     ui.running = false;
     ui.have_report = true;
+    ui.run_end_ns = ts_now_ns();
 }
 
 /* ---------------- screen: main menu ---------------- */
@@ -912,7 +913,6 @@ static void draw_tasks(void)
             put(y + (int)i, 27, 0, "W%-3d %-9s %s", r->worker_id, ex,
                 r->error[0] ? r->error : r->result_text);
         }
-        y += task_rows;
     }
 
     /* shell output */

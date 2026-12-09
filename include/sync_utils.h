@@ -39,6 +39,7 @@ int ts_cond_timedwait_ns(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock
                          uint64_t timeout_ns);
 
 /* sem_wait() that transparently restarts after EINTR. */
+int ts_sem_trywait(sem_t *sem);
 void ts_sem_wait(sem_t *sem);
 void ts_sem_post(sem_t *sem);
 
@@ -64,6 +65,7 @@ typedef struct {
 } ts_barrier_t;
 
 int  ts_barrier_init(ts_barrier_t *barrier, int parties);
+void ts_barrier_break(ts_barrier_t *barrier);
 void ts_barrier_destroy(ts_barrier_t *barrier);
 /* 0 on success, ETIMEDOUT if not all parties arrived in time (barrier breaks). */
 int  ts_barrier_wait(ts_barrier_t *barrier, uint64_t timeout_ms);

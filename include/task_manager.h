@@ -129,7 +129,8 @@ void taskmgr_get_stats(taskmgr_t *tm, taskmgr_stats_t *out);
 void taskmgr_pool_snapshot(taskmgr_t *tm, ts_pool_snapshot_t *out);
 /* Waits until no task is PENDING/QUEUED/RUNNING. timeout_ms < 0: forever. */
 int  taskmgr_wait_all(taskmgr_t *tm, long timeout_ms);
-/* Stops accepting new tasks, finishes all accepted ones and stops workers. */
+/* Owner serializes drain and destroy, and joins external callers before destroy.
+ * Drain stops admission and finishes accepted tasks before joining workers. */
 int  taskmgr_drain(taskmgr_t *tm);
 void taskmgr_destroy(taskmgr_t *tm);
 

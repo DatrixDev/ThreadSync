@@ -551,6 +551,14 @@ int tshell_run_script(taskmgr_t *tm, const char *path, tshell_out_fn out, void *
             emit(out, ctx, "script interrupted at line %d", lineno);
             break;
         }
+        if (strchr(line, '\n') == NULL && !feof(fp)) {
+            int c;
+            while ((c = fgetc(fp)) != '\n' && c != EOF) {
+            }
+            emit(out, ctx, "error: script line %d is too long", lineno);
+            errors++;
+            continue;
+        }
         char *cmd = ts_trim(line);
         if (cmd[0] == '\0' || cmd[0] == '#')
             continue;
@@ -562,6 +570,10 @@ int tshell_run_script(taskmgr_t *tm, const char *path, tshell_out_fn out, void *
             errors++;
             LOG_WARN(MOD, "script %s line %d failed: %s", path, lineno, cmd);
         }
+    }
+    if (ferror(fp)) {
+        emit(out, ctx, "error reading script at line %d", lineno);
+        errors++;
     }
     fclose(fp);
     return errors;

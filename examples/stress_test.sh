@@ -10,7 +10,10 @@
 # results/stress_failure.txt.
 
 cd "$(dirname "$0")/.." || exit 2
+. ./scripts/test_timeout.sh
 ROUNDS=${1:-10}
+case "$ROUNDS" in ""|*[!0-9]*) echo "expected positive round count"; exit 2;; esac
+[ "$ROUNDS" -gt 0 ] || exit 2
 PROG=./threadsync
 [ -f "$PROG" ] || PROG=./threadsync.exe
 [ -f "$PROG" ] || { echo "build the program first (make)"; exit 2; }
@@ -27,7 +30,7 @@ SCRIPT=results/stress_tasks.txt
 } > "$SCRIPT"
 
 run() {
-    if ! "$@" < /dev/null > results/stress_last.txt 2>&1; then
+    if ! run_timed 360 "$@" < /dev/null > results/stress_last.txt 2>&1; then
         echo "FAILED: $*"
         cp results/stress_last.txt results/stress_failure.txt
         echo "output kept in results/stress_failure.txt"
@@ -47,6 +50,11 @@ while [ "$i" -le "$ROUNDS" ]; do
     run $PROG run deadlock --strategy detect --threads 5 --rounds 4 --hold_ms 10
     run $PROG run pool --workers 8 --queue 4 --tasks 5000 --scale 1 --nonblocking yes
     run $PROG tasks --workers 8 --queue 8 --io_limit 2 --script "$SCRIPT"
+    if ! grep -q '^Final: 1000 submitted, 1000 completed, 0 failed, 0 cancelled' results/stress_last.txt; then
+        cp results/stress_last.txt results/stress_failure.txt
+        echo "incorrect task totals (see results/stress_failure.txt)"
+        exit 1
+    fi
     echo "ok"
     i=$((i + 1))
 done

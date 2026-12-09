@@ -130,9 +130,16 @@ static bool check_errorcheck(char *msg, size_t len)
 {
     pthread_mutexattr_t a;
     pthread_mutex_t m;
-    pthread_mutexattr_init(&a);
+    if (pthread_mutexattr_init(&a) != 0) {
+        snprintf(msg, len, "mutex attributes unavailable");
+        return false;
+    }
     int type_rc = pthread_mutexattr_settype(&a, PTHREAD_MUTEX_ERRORCHECK);
-    pthread_mutex_init(&m, &a);
+    if (type_rc != 0 || pthread_mutex_init(&m, &a) != 0) {
+        pthread_mutexattr_destroy(&a);
+        snprintf(msg, len, "ERRORCHECK mutex unavailable");
+        return false;
+    }
     pthread_mutexattr_destroy(&a);
     ts_lock(&m);
     int relock = pthread_mutex_lock(&m); /* same owner again: EDEADLK, no hang */

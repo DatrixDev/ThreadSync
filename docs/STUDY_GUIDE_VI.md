@@ -302,7 +302,7 @@ Chuẩn bị:
     curses không thread-safe. Worker chỉ ghi trạng thái vào monitor (khóa ngắn); UI đọc bản sao rồi vẽ.
 
 16. **Ctrl+C xử lý thế nào?**
-    Signal handler chỉ đặt cờ `volatile sig_atomic_t`, vì chỉ được gọi hàm async-signal-safe trong handler. Mọi vòng chờ đều có timeout ngắn (`ts_pause_ms` chia lát 10 ms), nên thấy cờ ngay, thoát sạch và join đủ thread.
+    Signal handler chỉ đặt cờ `lock-free atomic integer`, vì chỉ được gọi hàm async-signal-safe trong handler. Mọi vòng chờ đều có timeout ngắn (`ts_pause_ms` chia lát 10 ms), nên thấy cờ ngay, thoát sạch và join đủ thread.
 
 17. **Làm sao biết chương trình không có bug đồng bộ?**
     - Mỗi module tự kiểm chứng kết quả (PASS/FAIL).

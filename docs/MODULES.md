@@ -233,3 +233,5 @@ The condition variable is created with `pthread_condattr_setclock(CLOCK_MONOTONI
 - **Viewers:**
   - TUI: a live viewer with level filter and scrolling;
   - CLI: the most recent entries of the session, or the tail of the log file when the session has none.
+
+See CODE_REVIEW_REPORT.md for current test results, lifecycle requirements and NetBSD verification status.

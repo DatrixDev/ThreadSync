@@ -39,6 +39,7 @@ struct ts_thread_pool {
 
     pthread_mutex_t state_lock;
     pthread_cond_t  idle_cv;
+    clockid_t       idle_clock;
     bool            accepting;
     bool            stopped;
     uint64_t        submitted;
@@ -144,6 +145,8 @@ static void *worker_main(void *p)
 
 int pool_create(ts_thread_pool_t **out, const ts_pool_config_t *cfg)
 {
+    if (out == NULL)
+        return EINVAL;
     *out = NULL;
     if (cfg == NULL || cfg->workers < 1 || cfg->workers > TS_POOL_MAX_WORKERS ||
         cfg->queue_capacity < 1 || cfg->queue_capacity > TS_POOL_MAX_QUEUE)
@@ -164,7 +167,7 @@ int pool_create(ts_thread_pool_t **out, const ts_pool_config_t *cfg)
         goto fail_alloc;
     if ((rc = pthread_mutex_init(&pool->state_lock, NULL)) != 0)
         goto fail_queue;
-    if ((rc = pthread_cond_init(&pool->idle_cv, NULL)) != 0)
+    if ((rc = ts_cond_init_clock(&pool->idle_cv, &pool->idle_clock)) != 0)
         goto fail_mutex;
     pool->accepting = true;
     pool->on_discard = cfg->on_discard;
@@ -211,7 +214,7 @@ fail_alloc:
 
 int pool_submit(ts_thread_pool_t *pool, ts_task_fn fn, void *arg, uint64_t tag, bool block)
 {
-    if (fn == NULL)
+    if (pool == NULL || fn == NULL)
         return EINVAL;
     ts_lock(&pool->state_lock);
     if (!pool->accepting) {
@@ -246,7 +249,7 @@ int pool_wait_idle(ts_thread_pool_t *pool, long timeout_ms)
             ts_cond_wait(&pool->idle_cv, &pool->state_lock);
     } else {
         struct timespec deadline;
-        ts_deadline_after(CLOCK_REALTIME, (uint64_t)timeout_ms * TS_NS_PER_MS, &deadline);
+        ts_deadline_after(pool->idle_clock, (uint64_t)timeout_ms * TS_NS_PER_MS, &deadline);
         while (!idle_locked(pool)) {
             int w = pthread_cond_timedwait(&pool->idle_cv, &pool->state_lock, &deadline);
             if (w == ETIMEDOUT) {
@@ -263,17 +266,22 @@ int pool_wait_idle(ts_thread_pool_t *pool, long timeout_ms)
 
 int pool_shutdown(ts_thread_pool_t *pool, pool_shutdown_mode_t mode)
 {
+    if (pool == NULL || (mode != POOL_SHUTDOWN_GRACEFUL && mode != POOL_SHUTDOWN_IMMEDIATE))
+        return EINVAL;
     ts_lock(&pool->state_lock);
-    if (pool->stopped) {
+    if (!pool->accepting) {
+        while (!pool->stopped)
+            ts_cond_wait(&pool->idle_cv, &pool->state_lock);
         ts_unlock(&pool->state_lock);
         return 0; /* idempotent */
     }
+    if (mode == POOL_SHUTDOWN_IMMEDIATE)
+        atomic_store(&pool->discard_mode, true);
     pool->accepting = false; /* 1. stop accepting new tasks */
     ts_unlock(&pool->state_lock);
 
     if (mode == POOL_SHUTDOWN_IMMEDIATE) {
         /* 2a. queued tasks are handed to on_discard instead of running */
-        atomic_store(&pool->discard_mode, true);
         LOG_INFO(MOD, "immediate shutdown: queued tasks will be discarded");
     } else {
         LOG_INFO(MOD, "graceful shutdown: draining %zu queued task(s)", tq_size(&pool->queue));
@@ -283,6 +291,9 @@ int pool_shutdown(ts_thread_pool_t *pool, pool_shutdown_mode_t mode)
         TS_PT_CHECK(pthread_join(pool->threads[i], NULL)); /* 3. join every worker */
 
     ts_lock(&pool->state_lock);
+    /* A producer woken by close may still be undoing its reservation. */
+    while (!idle_locked(pool))
+        ts_cond_wait(&pool->idle_cv, &pool->state_lock);
     pool->stopped = true;
     ts_cond_broadcast(&pool->idle_cv);
     ts_unlock(&pool->state_lock);

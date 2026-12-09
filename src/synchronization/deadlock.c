@@ -362,7 +362,11 @@ static void *philosopher_main(void *p)
             /* Every thread now holds its left resource: when they all request
              * the right one the circular wait is guaranteed. */
             passed_barrier = true;
-            ts_barrier_wait(&s->barrier, 3000);
+            if (ts_barrier_wait(&s->barrier, 3000) != 0) {
+                atomic_store(&s->stop_all, true);
+                release_resource(s, t, first);
+                break;
+            }
         }
 
         /* ---- second resource ---- */
@@ -566,9 +570,12 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     if (pid == 0) {
         /* Child: only async-signal-safe calls until exec (the parent is
          * multi-threaded). The exec'd program is a fresh single process. */
-        dup2(fds[1], STDOUT_FILENO);
         close(fds[0]);
-        close(fds[1]);
+        if (fds[1] != STDOUT_FILENO) {
+            if (dup2(fds[1], STDOUT_FILENO) < 0)
+                _exit(126);
+            close(fds[1]);
+        }
         char *const args[] = { (char *)self, (char *)"--internal-deadlock-child", hold_arg, NULL };
         execvp(self, args);
         _exit(127);
@@ -583,6 +590,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     uint64_t deadline = start + (uint64_t)cfg->watchdog_ms * TS_NS_PER_MS;
     char buf[512];
     size_t used = 0;
+    bool waiting1 = false, waiting2 = false;
     for (;;) {
         uint64_t now = ts_now_ns();
         if (now >= deadline || ts_cancel_requested())
@@ -612,6 +620,8 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
         char *nl;
         while ((nl = strchr(line, '\n')) != NULL) {
             *nl = '\0';
+            waiting1 |= strncmp(line, "T1 waiting for M2", 17) == 0;
+            waiting2 |= strncmp(line, "T2 waiting for M1", 17) == 0;
             child_log_line(res, (long)pid, line);
             line = nl + 1;
         }
@@ -626,24 +636,32 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     }
 
     int status = 0;
-    pid_t w = waitpid(pid, &status, WNOHANG);
+    pid_t w;
+    do {
+        w = waitpid(pid, &status, WNOHANG);
+    } while (w < 0 && errno == EINTR);
     if (w == 0) {
         LOG_WARN(MOD, "watchdog: child %ld made no progress for %d ms -> deadlock, SIGKILL",
                  (long)pid, cfg->watchdog_ms);
         kill(pid, SIGKILL); /* the only way to end a process stuck in a real deadlock */
-        res->child_killed = true;
-        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
-        }
+        do {
+            w = waitpid(pid, &status, 0);
+        } while (w < 0 && errno == EINTR);
     }
+    int wait_error = w < 0 ? errno : 0;
     close(fds[0]);
+    if (wait_error)
+        return wait_error;
     if (WIFEXITED(status))
         res->child_exit_code = WEXITSTATUS(status);
     else if (WIFSIGNALED(status))
         res->child_exit_code = 128 + WTERMSIG(status);
-    res->deadlock_formed = res->child_killed;
-    res->detections = res->child_killed ? 1 : 0;
+    res->child_killed = WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL;
+    res->deadlock_formed = res->child_killed && !ts_cancel_requested() &&
+                           ts_now_ns() >= deadline && waiting1 && waiting2;
+    res->detections = res->deadlock_formed ? 1 : 0;
     monitor_set_state(mid, TS_THREAD_FINISHED, "child %s", res->child_killed ? "killed" : "exited");
-    return 0;
+    return res->deadlock_formed || ts_cancel_requested() ? 0 : EIO;
 }
 #endif
 
@@ -666,7 +684,10 @@ static void *child_thread_main(void *p)
     TS_PT_CHECK(pthread_mutex_lock(c->first));
     printf("%s locked %s\n", c->name, c->first_name);
     fflush(stdout);
-    ts_barrier_wait(c->barrier, 5000);
+    if (ts_barrier_wait(c->barrier, 5000) != 0) {
+        TS_PT_CHECK(pthread_mutex_unlock(c->first));
+        return NULL;
+    }
     ts_sleep_ms((uint64_t)c->hold_ms);
     printf("%s waiting for %s (held by the other thread)\n", c->name, c->second_name);
     fflush(stdout);
@@ -690,15 +711,22 @@ int dl_child_main(int hold_ms)
     child_thread_t a = { &m1, &m2, "T1", "M1", "M2", hold_ms, &barrier };
     child_thread_t b = { &m2, &m1, "T2", "M2", "M1", hold_ms, &barrier };
     pthread_t ta, tb;
-    if (pthread_create(&ta, NULL, child_thread_main, &a) != 0)
+    int rc = pthread_create(&ta, NULL, child_thread_main, &a);
+    if (rc == 0) {
+        rc = pthread_create(&tb, NULL, child_thread_main, &b);
+        if (rc != 0)
+            ts_barrier_break(&barrier);
+        TS_PT_CHECK(pthread_join(ta, NULL));
+        if (rc == 0)
+            TS_PT_CHECK(pthread_join(tb, NULL));
+    }
+    ts_barrier_destroy(&barrier);
+    pthread_mutex_destroy(&m2);
+    pthread_mutex_destroy(&m1);
+    if (rc != 0)
         return 3;
-    if (pthread_create(&tb, NULL, child_thread_main, &b) != 0)
-        return 3;
-    TS_PT_CHECK(pthread_join(ta, NULL));
-    TS_PT_CHECK(pthread_join(tb, NULL));
     printf("child finished without deadlock\n");
     fflush(stdout);
-    ts_barrier_destroy(&barrier);
     return 0;
 }
 
@@ -770,18 +798,21 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
     publish_view(s);
 
     pthread_t wd;
-    bool wd_started = pthread_create(&wd, NULL, watchdog_main, s) == 0;
+    int start_error = pthread_create(&wd, NULL, watchdog_main, s);
+    bool wd_started = start_error == 0;
     if (!wd_started)
         LOG_ERROR(MOD, "cannot start the watchdog thread");
 
     int created = 0;
-    for (int i = 0; i < s->n; i++) {
+    for (int i = 0; wd_started && i < s->n; i++) {
         threads[i].s = s;
         threads[i].index = i;
         threads[i].rng = 0x5EED0000ULL + (uint64_t)i * 7919U;
-        if (pthread_create(&tids[i], NULL, philosopher_main, &threads[i]) != 0) {
+        start_error = pthread_create(&tids[i], NULL, philosopher_main, &threads[i]);
+        if (start_error != 0) {
             LOG_ERROR(MOD, "pthread_create failed for T%d: stopping the scenario", i + 1);
-            atomic_store(&s->stop_all, true); /* others leave their loops; barrier times out */
+            atomic_store(&s->stop_all, true);
+            ts_barrier_break(&s->barrier);
             break;
         }
         created++;
@@ -818,7 +849,7 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
     free(s);
     free(threads);
     free(tids);
-    return 0;
+    return start_error;
 }
 
 void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
@@ -842,7 +873,7 @@ void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
                   res->child_killed ? " (128+SIGKILL)" : "");
         report_kv(rep, "Parent total time", "%s", buf);
         report_header(rep, "Self-checks");
-        report_check(rep, res->child_killed, "real deadlock (plain pthread_mutex_lock) detected "
+        report_check(rep, res->deadlock_formed, "real deadlock (plain pthread_mutex_lock) detected "
                                              "by the watchdog and the child was killed");
         report_check(rep, true, "the main program was never blocked (finished in %s)", buf);
         if (res->child_exit_code == 127)

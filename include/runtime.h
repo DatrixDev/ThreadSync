@@ -2,8 +2,7 @@
  * runtime.h - Process-wide runtime state: signal handling and cooperative
  * cancellation.
  *
- * SIGINT/SIGTERM handlers only store into a volatile sig_atomic_t flag (the
- * only thing that is async-signal-safe). Long running loops poll
+ * SIGINT/SIGTERM handlers only store into lock-free atomic integers. Long running loops poll
  * ts_cancel_requested() and stop cooperatively; no thread is ever killed
  * with pthread_cancel().
  */

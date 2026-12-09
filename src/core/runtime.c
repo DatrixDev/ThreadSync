@@ -1,7 +1,7 @@
 /*
  * runtime.c - Signal handling, cooperative cancellation and fatal errors.
  *
- * The signal handler only writes two volatile sig_atomic_t variables, which
+ * The signal handler only writes lock-free atomic integers, which
  * is the async-signal-safe way to communicate with the rest of the program.
  * No printf, no malloc, no locks inside the handler.
  */
@@ -16,8 +16,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-static volatile sig_atomic_t g_signal_flag = 0;
-static volatile sig_atomic_t g_signal_number = 0;
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "signal handler requires lock-free int");
+static atomic_int g_signal_flag = 0;
+static atomic_int g_signal_number = 0;
 static atomic_bool           g_cancel = false;
 static const char           *g_argv0 = "threadsync";
 

@@ -196,7 +196,10 @@ static void run_detach_demo(thrmgr_result_t *res)
         LOG_ERROR(MOD, "detach demo: out of memory");
         return;
     }
-    if (pthread_mutex_init(&l->lock, NULL) != 0 || pthread_cond_init(&l->done_cv, NULL) != 0) {
+    bool mutex_ready = pthread_mutex_init(&l->lock, NULL) == 0;
+    if (!mutex_ready || pthread_cond_init(&l->done_cv, NULL) != 0) {
+        if (mutex_ready)
+            pthread_mutex_destroy(&l->lock);
         LOG_ERROR(MOD, "detach demo: cannot initialise latch");
         free(l);
         return;
@@ -216,9 +219,11 @@ static void run_detach_demo(thrmgr_result_t *res)
     }
     res->detach_ran = true;
     rc = pthread_detach(tid);
-    if (rc != 0)
+    if (rc != 0) {
         LOG_ERROR(MOD, "pthread_detach failed (%d)", rc);
-    else
+        TS_PT_CHECK(pthread_join(tid, NULL));
+        res->detach_ran = false;
+    } else
         LOG_INFO(MOD, "thread detached: it will clean up after itself, no pthread_join");
 
     ts_lock(&l->lock);
@@ -291,9 +296,12 @@ static void run_process_demo(thrmgr_result_t *res)
     } while (n < 0 && errno == EINTR);
     close(fds[0]);
     int status = 0;
-    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
-    }
-    res->process_ran = (n == (ssize_t)sizeof child_value);
+    pid_t waited;
+    do {
+        waited = waitpid(pid, &status, 0);
+    } while (waited < 0 && errno == EINTR);
+    res->process_ran = waited == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0 &&
+                       n == (ssize_t)sizeof child_value;
     res->process_probe_child = child_value;
     res->process_probe_parent = probe; /* still 1: the child changed its own copy */
     res->child_pid = (long)pid;

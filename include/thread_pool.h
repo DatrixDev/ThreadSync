@@ -15,6 +15,13 @@
  *   pool_destroy()    -> frees everything (after shutdown + join, so no worker
  *                        can touch freed memory: no use-after-free)
  *
+ * Concurrent submit, snapshot, wait_idle and shutdown are supported while
+ * the object is alive. The first shutdown caller selects the mode. Idle is
+ * an observation, and a later submission can make the pool busy again.
+ * Only the owner destroys the pool after all external callers have returned
+ * and further entry is impossible. Callbacks must not wait for this pool to
+ * become idle, shut it down, or block submitting back to a full pool.
+ *
  * Locking rule: the pool state mutex is never held while blocking on the
  * queue and never held while a task runs.
  */

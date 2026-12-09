@@ -26,11 +26,7 @@ if [ ! -f ./threadsync ] && [ -f ./threadsync.exe ]; then
 fi
 PROG="./threadsync$EXE"
 
-if command -v timeout >/dev/null 2>&1; then
-    TIMEOUT="timeout"
-else
-    TIMEOUT=""
-fi
+. ./scripts/test_timeout.sh
 
 # run_expect <expected-exit> <seconds> <description> <command...>
 run_expect() {
@@ -44,17 +40,13 @@ run_expect() {
         echo "== $desc"
         echo "== command: $*"
     } >> "$LOG"
-    if [ -n "$TIMEOUT" ]; then
-        $TIMEOUT "$secs" "$@" < /dev/null >> "$LOG" 2>&1
-    else
-        "$@" < /dev/null >> "$LOG" 2>&1
-    fi
+    run_timed "$secs" "$@" < /dev/null >> "$LOG" 2>&1
     rc=$?
     echo "== exit status: $rc (expected $expected)" >> "$LOG"
     if [ "$rc" -eq "$expected" ]; then
         echo "PASS"
         PASS=$((PASS + 1))
-    elif [ "$rc" -eq 124 ] && [ -n "$TIMEOUT" ]; then
+    elif [ "$rc" -eq 124 ]; then
         echo "FAIL (timeout after ${secs}s)"
         FAIL=$((FAIL + 1))
     else
@@ -70,7 +62,7 @@ echo
 
 echo "== Unit tests"
 for t in test_thread_manager test_task_queue test_thread_pool test_synchronization \
-         test_application; do
+         test_application test_creation_failures; do
     if [ -f "tests/$t$EXE" ]; then
         run_expect 0 300 "unit: $t" "./tests/$t$EXE"
     else
@@ -101,7 +93,11 @@ if [ "$1" != "--unit" ]; then
     run_expect 0 60  "9  deadlock ordering"  $PROG run deadlock --strategy ordering --hold_ms 20
     run_expect 0 60  "9  deadlock trylock"   $PROG run deadlock --strategy trylock --hold_ms 20
     run_expect 0 60  "9  deadlock timeout"   $PROG run deadlock --strategy timeout --hold_ms 20 --timeout_ms 50
-    run_expect 0 60  "9  deadlock process"   $PROG run deadlock --strategy process --hold_ms 50 --watchdog_ms 500
+    case "$(uname -s)" in
+        MSYS*|MINGW*) echo "9  deadlock process   SKIP (Windows executable lacks fork)"
+                      SKIP=$((SKIP + 1)) ;;
+        *) run_expect 0 60 "9  deadlock process" $PROG run deadlock --strategy process --hold_ms 50 --watchdog_ms 500 ;;
+    esac
     run_expect 0 60  "10 thread pool"        $PROG run pool --tasks 60 --scale 1
     run_expect 0 120 "11 task system demo"   $PROG run tasks --demo_tasks 20
     run_expect 0 120 "11 task shell script"  $PROG tasks --workers 3 --script examples/tasks_demo.txt

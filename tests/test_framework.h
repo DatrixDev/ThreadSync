@@ -88,7 +88,7 @@ static void tf_begin(const char *name, int timeout_s)
     if (pthread_create(&t, NULL, tf_watchdog, NULL) == 0)
         pthread_detach(t);
     else
-        printf("  [WARN] watchdog thread could not be created\n");
+        TS_FATAL("test watchdog could not be created");
 }
 
 static int tf_end(void)

@@ -229,6 +229,20 @@ static void test_shell(void)
     TF_CHECK(tshell_execute(tm, "quit", count_lines, NULL) == TSHELL_QUIT, "quit");
     taskmgr_stats_t st;
     taskmgr_get_stats(tm, &st);
+    const char *script = "tests/tmp_long_line.txt";
+    FILE *fp = fopen(script, "w");
+    if (fp) {
+        for (int i = 0; i < 255; i++)
+            fputc(' ', fp);
+        fputs("submit prime 1 5\n", fp);
+        fclose(fp);
+        TF_CHECK(tshell_run_script(tm, script, count_lines, NULL) == 1,
+                 "overlong script command rejected as a single line");
+        remove(script);
+        taskmgr_get_stats(tm, &st);
+    } else {
+        TF_CHECK(false, "create long script fixture");
+    }
     TF_CHECK(st.submitted == 12 && st.completed + st.failed == 12, "12 tasks processed");
     taskmgr_destroy(tm);
 }
@@ -320,9 +334,32 @@ static void test_benchmark(void)
     free(res);
 }
 
+#if TS_HAVE_FORK
+#include <sys/stat.h>
+#include <unistd.h>
+static void test_fifo(void)
+{
+    char path[80], err[128];
+    snprintf(path, sizeof path, "tests/tmp_fifo_%ld", ts_process_id());
+    if (mkfifo(path, 0600) != 0) {
+        TF_CHECK(false, "create FIFO fixture");
+        return;
+    }
+    ts_text_stats_t stats;
+    TF_CHECK(ts_file_analyze(path, &stats, NULL, err, sizeof err) == EINVAL,
+             "FIFO without a writer returns immediately");
+    unlink(path);
+}
+#endif
+
 int main(void)
 {
     tf_begin("test_application", 180);
+#if TS_HAVE_FORK
+    test_fifo();
+#else
+    puts("  [SKIP] FIFO fixture requires POSIX mkfifo");
+#endif
     test_task_results();
     test_task_validation_and_limits();
     test_task_stress();

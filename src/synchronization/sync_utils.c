@@ -40,6 +40,17 @@ int ts_cond_timedwait_ns(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock
     return rc;
 }
 
+int ts_sem_trywait(sem_t *sem)
+{
+    int rc;
+    do {
+        rc = sem_trywait(sem);
+    } while (rc != 0 && errno == EINTR);
+    if (rc != 0 && errno != EAGAIN)
+        TS_FATAL("sem_trywait failed: errno %d", errno);
+    return rc;
+}
+
 void ts_sem_wait(sem_t *sem)
 {
     while (sem_wait(sem) != 0) {
@@ -111,6 +122,14 @@ int ts_barrier_init(ts_barrier_t *b, int parties)
     b->generation = 0;
     b->broken = false;
     return 0;
+}
+
+void ts_barrier_break(ts_barrier_t *b)
+{
+    ts_lock(&b->lock);
+    b->broken = true;
+    ts_cond_broadcast(&b->cv);
+    ts_unlock(&b->lock);
 }
 
 void ts_barrier_destroy(ts_barrier_t *b)

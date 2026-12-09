@@ -42,6 +42,8 @@ const char *pcomp_workload_name(pcomp_workload_t workload)
 
 int pcomp_prepare(pcomp_workload_t workload, long size, int block_kb, pcomp_data_t **out)
 {
+    if (out == NULL)
+        return EINVAL;
     *out = NULL;
     if (size < 1)
         return EINVAL;
@@ -52,6 +54,10 @@ int pcomp_prepare(pcomp_workload_t workload, long size, int block_kb, pcomp_data
     d->units = (uint64_t)size;
     switch (workload) {
     case PCOMP_ARRAY_SUM:
+        if ((uint64_t)size > SIZE_MAX / sizeof *d->array) {
+            free(d);
+            return EOVERFLOW;
+        }
         d->array = malloc((size_t)size * sizeof *d->array);
         if (d->array == NULL) {
             free(d);
@@ -64,6 +70,10 @@ int pcomp_prepare(pcomp_workload_t workload, long size, int block_kb, pcomp_data
     case PCOMP_BLOCKS: {
         if (block_kb < 1)
             block_kb = 1;
+        if ((uint64_t)block_kb * 1024U > SIZE_MAX) {
+            free(d);
+            return EOVERFLOW;
+        }
         d->block_bytes = (size_t)block_kb * 1024U;
         if ((uint64_t)size > (uint64_t)SIZE_MAX / d->block_bytes) {
             free(d);

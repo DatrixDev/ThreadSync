@@ -282,6 +282,8 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
     monitor_set_status("phase 1/4: pthread_cond_signal() - one ticket wakes one waiter");
     LOG_INFO(MOD, "phase 1: %d waiters, %d tickets via pthread_cond_signal", n, cfg->signals);
     int created = start_waiters(tids, waiters, n, sh, signal_waiter, 1);
+    if (created != n)
+        res->phase_errors++;
     for (int i = 0; i < cfg->signals; i++) {
         if (!ts_pause_ms((uint64_t)cfg->step_delay_ms))
             break;
@@ -310,6 +312,8 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
         sh->in_wait = 0;
         created = start_waiters(tids, waiters, n, sh, broadcast_waiter, 2);
         res->broadcast_waiters = created;
+        if (created != n)
+            res->phase_errors++;
         ts_lock(&sh->lock);
         if (!wait_for_waiters(sh, created))
             res->phase_errors++;
@@ -363,6 +367,8 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
         sh->in_wait = 0;
         sh->ready = false;
         created = start_waiters(tids, waiters, n, sh, false_wakeup_waiter, 4);
+        if (created != n)
+            res->phase_errors++;
         ts_lock(&sh->lock);
         for (int f = 0; f < cfg->false_wakeups; f++) {
             if (!wait_for_waiters(sh, created)) {
@@ -448,7 +454,7 @@ void cvdemo_report(const cvdemo_config_t *cfg, const cvdemo_result_t *res, ts_re
                                    "reproduced here by broadcasts that do not change the state.");
     }
     if (res->phase_errors > 0)
-        report_check(rep, false, "%d phase(s) timed out waiting for waiters", res->phase_errors);
+        report_check(rep, false, "%d waiter startup or synchronization errors", res->phase_errors);
     report_line(rep, RPT_NOTE, "Always test the predicate in a while loop around "
                                "pthread_cond_wait(), with the mutex held.");
     report_line(rep, RPT_NOTE, "No busy waiting: waiting threads sleep inside the kernel until "

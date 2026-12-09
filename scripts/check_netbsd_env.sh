@@ -49,8 +49,7 @@ fi
                              || warn "/usr/include/curses.h not found (TUI needs curses; 'make cli' does not)"
 
 echo "== Probe program (pthread, semaphore, rwlock, timed waits, clock, curses)"
-TMP=$(mktemp -d 2>/dev/null || echo "/tmp/tsprobe.$$")
-mkdir -p "$TMP"
+TMP=$(mktemp -d) || exit 2
 cat > "$TMP/probe.c" <<'EOF'
 #include <curses.h>
 #include <errno.h>
@@ -75,18 +74,24 @@ int main(void)
 {
     int bad = 0;
     pthread_t t[4];
-    for (int i = 0; i < 4; i++)
-        if (pthread_create(&t[i], NULL, worker, NULL) != 0) bad++;
-    for (int i = 0; i < 4; i++)
+    int created = 0;
+    while (created < 4 && pthread_create(&t[created], NULL, worker, NULL) == 0)
+        created++;
+    for (int i = 0; i < created; i++)
         pthread_join(t[i], NULL);
     printf("threads+atomics: %d (expect 400000)\n", atomic_load(&counter));
     if (atomic_load(&counter) != 400000) bad++;
 
     sem_t s;
     if (sem_init(&s, 0, 1) != 0) { perror("sem_init"); bad++; }
-    else { sem_wait(&s); printf("sem_trywait on 0: %s\n",
-                                sem_trywait(&s) == -1 && errno == EAGAIN ? "EAGAIN ok" : "unexpected");
-           sem_post(&s); sem_destroy(&s); }
+    else {
+        int acquired;
+        do { acquired = sem_wait(&s); } while (acquired < 0 && errno == EINTR);
+        int empty = acquired == 0 && sem_trywait(&s) == -1 && errno == EAGAIN;
+        printf("sem_trywait on 0: %s\n", empty ? "EAGAIN ok" : "unexpected");
+        if (!empty || sem_post(&s) != 0) bad++;
+        if (sem_destroy(&s) != 0) bad++;
+    }
 
     pthread_condattr_t ca;
     pthread_cond_t cv;
@@ -105,6 +110,10 @@ int main(void)
            rc == ETIMEDOUT ? "ETIMEDOUT ok" : "unexpected");
     if (rc != ETIMEDOUT) bad++;
 
+    pthread_cond_destroy(&cv);
+    pthread_condattr_destroy(&ca);
+    pthread_mutex_destroy(&m);
+
     pthread_rwlock_t rw;
     pthread_rwlock_init(&rw, NULL);
     pthread_rwlock_rdlock(&rw);
@@ -119,6 +128,7 @@ int main(void)
     SCREEN *scr = null_out ? newterm("dumb", null_out, stdin) : NULL;
     printf("curses newterm(\"dumb\"): %s\n", scr ? "ok" : "failed (terminfo?)");
     if (scr) { endwin(); delscreen(scr); }
+    else bad++;
     if (null_out) fclose(null_out);
     return bad == 0 ? 0 : 1;
 }

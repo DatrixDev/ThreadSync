@@ -159,7 +159,7 @@ static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
         ts_cond_signal(&sh->not_empty);           /* a consumer may proceed */
         ts_unlock(&sh->lock);
     } else {
-        if (sem_trywait(&sh->empty_slots) != 0) { /* no free slot right now */
+        if (ts_sem_trywait(&sh->empty_slots) != 0) { /* no free slot right now */
             atomic_fetch_add(&sh->producer_waits, 1);
             monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer FULL: sem_wait(empty)");
             ts_sem_wait(&sh->empty_slots);
@@ -193,7 +193,7 @@ static bool buffer_get(pc_shared_t *sh, pc_thread_t *t, long *item)
         ts_unlock(&sh->lock);
         return true;
     }
-    if (sem_trywait(&sh->full_slots) != 0) {
+    if (ts_sem_trywait(&sh->full_slots) != 0) {
         atomic_fetch_add(&sh->consumer_waits, 1);
         monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer EMPTY: sem_wait(full)");
         ts_sem_wait(&sh->full_slots);
@@ -273,9 +273,11 @@ static int shared_init(pc_shared_t *sh, const pc_config_t *cfg)
     TS_PT_CHECK(pthread_cond_init(&sh->not_full, NULL));
     TS_PT_CHECK(pthread_cond_init(&sh->not_empty, NULL));
     if (cfg->sync == PC_SYNC_SEMAPHORE) {
-        if (sem_init(&sh->empty_slots, 0, (unsigned)cfg->buffer_size) != 0 ||
-            sem_init(&sh->full_slots, 0, 0) != 0) {
+        bool empty_ready = sem_init(&sh->empty_slots, 0, (unsigned)cfg->buffer_size) == 0;
+        if (!empty_ready || sem_init(&sh->full_slots, 0, 0) != 0) {
             rc = errno;
+            if (empty_ready)
+                sem_destroy(&sh->empty_slots);
             pthread_cond_destroy(&sh->not_empty);
             pthread_cond_destroy(&sh->not_full);
             pthread_mutex_destroy(&sh->lock);

@@ -8,6 +8,10 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#if !TS_HOST_IS_WINDOWS
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 uint64_t ts_rng_next(uint64_t *state)
 {
@@ -199,6 +203,7 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
 {
     char ebuf[96];
     struct stat st;
+#if TS_HOST_IS_WINDOWS
     if (stat(path, &st) != 0) {
         int e = errno;
         snprintf(err, errlen, "cannot open '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
@@ -214,6 +219,25 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
         snprintf(err, errlen, "cannot open '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
         return e;
     }
+#else
+    /* Opening a FIFO without a writer must never block pool shutdown. */
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    int error = 0;
+    FILE *f = NULL;
+    if (fd < 0 || fstat(fd, &st) != 0)
+        error = errno;
+    else if (!S_ISREG(st.st_mode))
+        error = S_ISDIR(st.st_mode) ? EISDIR : EINVAL;
+    else if ((f = fdopen(fd, "rb")) == NULL)
+        error = errno;
+    if (error != 0) {
+        if (fd >= 0)
+            close(fd);
+        snprintf(err, errlen, "cannot read '%s' as a regular file: %s", path,
+                 ts_strerror(error, ebuf, sizeof ebuf));
+        return error;
+    }
+#endif
     char *buf = malloc(64 * 1024);
     if (buf == NULL) {
         fclose(f);
@@ -223,10 +247,11 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
     ts_text_stats_init(stats);
     uint32_t crc = 0;
     size_t n;
-    while ((n = fread(buf, 1, 64 * 1024, f)) > 0) {
+    do {
+        n = fread(buf, 1, 64 * 1024, f);
         ts_text_stats_feed(stats, buf, n);
         crc = ts_crc32_update(crc, buf, n);
-    }
+    } while (n == 64 * 1024);
     int rc = 0;
     if (ferror(f)) {
         rc = EIO;

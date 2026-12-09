@@ -195,3 +195,5 @@ Each round runs, with heavy settings and self-checks:
 - a task script with 1000 generated tasks.
 
 Every run must exit with status 0. The first failure stops the script and its output is kept in `results/stress_failure.txt`.
+
+See CODE_REVIEW_REPORT.md for current test results, lifecycle requirements and NetBSD verification status.

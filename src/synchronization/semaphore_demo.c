@@ -126,11 +126,9 @@ static void *sem_worker(void *p)
             break;
         uint64_t t0 = ts_now_ns();
         /* Try first without blocking to measure contention. */
-        if (sem_trywait(&sh->sem) == 0) {
+        if (ts_sem_trywait(&sh->sem) == 0) {
             w->immediate++;
         } else {
-            if (errno != EAGAIN && errno != EINTR)
-                TS_FATAL("sem_trywait failed: errno %d", errno);
             w->contended++;
             int nw = atomic_fetch_add(&sh->waiting, 1) + 1;
             ts_atomic_max_int(&sh->max_waiting, nw);
@@ -310,10 +308,10 @@ int semdemo_self_test(char *msg, size_t len)
         return errno;
     }
     int failures = 0;
-    if (sem_trywait(&s) != 0) failures++;
-    if (sem_trywait(&s) != 0) failures++;
+    if (ts_sem_trywait(&s) != 0) failures++;
+    if (ts_sem_trywait(&s) != 0) failures++;
     errno = 0;
-    if (sem_trywait(&s) == 0 || errno != EAGAIN) failures++; /* must report EAGAIN */
+    if (ts_sem_trywait(&s) == 0 || errno != EAGAIN) failures++; /* must report EAGAIN */
     if (sem_post(&s) != 0) failures++;
     int v = -1;
     if (sem_getvalue(&s, &v) != 0 || v != 1) failures++;
