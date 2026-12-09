@@ -80,14 +80,14 @@ static int run_threads(const ts_param_values_t *v, ts_report_t *rep)
 
 static const ts_param_def_t P_COMPUTE[] = {
     P_CHOICE("workload", "Loai cong viec", CH_WORKLOAD, 1,
-             "sum: array sum, primes: prime counting, blocks: independent data blocks"),
+             "sum: tinh tong, primes: dem so nguyen to, blocks: cac khoi du lieu"),
     P_INT("size", "Kich thuoc bai toan", 1000, 50000000, 2000000, 500000,
-          "elements / upper bound / number of blocks (blocks: size*block_kb <= 256 MB)"),
-    P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 4, 1, "threads of the parallel version"),
-    P_INT("runs", "So lan chay", 1, 50, 3, 1, "measured runs of each version"),
+          "so phan tu / gioi han / so khoi (toi da 256 MB)"),
+    P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 4, 1, "so thread chay song song"),
+    P_INT("runs", "So lan chay", 1, 50, 3, 1, "so lan do moi phien ban"),
     P_CHOICE("schedule", "Cach phan chia", CH_SCHEDULE, 1,
-             "static: equal chunks, dynamic: atomic work counter"),
-    P_INT("block_kb", "Kich thuoc khoi (KB)", 1, 1024, 64, 16, "only for the blocks workload"),
+             "static: chia deu, dynamic: phan cong dong"),
+    P_INT("block_kb", "Kich thuoc khoi (KB)", 1, 1024, 64, 16, "chi ap dung voi blocks"),
 };
 static const char *const D_COMPUTE[] = {
     "So sanh cung bai toan tren mot thread va nhieu thread.",
@@ -111,13 +111,13 @@ static int run_compute(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 3. race condition ---------------- */
 
 static const ts_param_def_t P_RACE[] = {
-    P_CHOICE("scenario", "Tinh huong", CH_SCENARIO, 0, "counter, inventory (overselling), bank"),
+    P_CHOICE("scenario", "Tinh huong", CH_SCENARIO, 0, "counter: bo dem, inventory: ton kho, bank: ngan hang"),
     P_CHOICE("mode", "Che do", CH_RACE_MODE, 0,
-             "compare runs loadstore + mutex + atomic; unsafe = isolated UB experiment"),
-    P_INT("threads", "So thread", 2, TS_MAX_DEMO_THREADS, 4, 1, "concurrent threads"),
+             "compare: so sanh cac che do; unsafe: data race co chu dich"),
+    P_INT("threads", "So thread", 2, TS_MAX_DEMO_THREADS, 4, 1, "so thread chay dong thoi"),
     P_INT("iterations", "So thao tac moi thread", 1, 10000000, 100000, 10000, ""),
     P_INT("yield", "sched_yield every N ops", 0, 1000000, 64, 16,
-          "widens the race window (0 = never)"),
+          "tang kha nang tranh chap (0 = khong)"),
 };
 static const char *const D_RACE[] = {
     "Minh hoa cap nhat bi mat va dong bo bang mutex hoac atomic.",
@@ -142,9 +142,9 @@ static int run_race(const ts_param_values_t *v, ts_report_t *rep)
 static const ts_param_def_t P_MUTEX[] = {
     P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 6, 1, ""),
     P_INT("iterations", "So lan vao vung toi han", 1, 100000, 40, 10, ""),
-    P_INT("hold_us", "Thoi gian ben trong (us)", 0, 200000, 3000, 500, "work inside the critical section"),
-    P_INT("think_us", "Thoi gian ben ngoai (us)", 0, 200000, 2000, 500, "work outside"),
-    P_CHOICE("mode", "Che do", CH_MTX_MODE, 0, "compare = none, lock, trylock one after another"),
+    P_INT("hold_us", "Thoi gian ben trong (us)", 0, 200000, 3000, 500, "cong viec trong vung toi han"),
+    P_INT("think_us", "Thoi gian ben ngoai (us)", 0, 200000, 2000, 500, "cong viec ben ngoai"),
+    P_CHOICE("mode", "Che do", CH_MTX_MODE, 0, "compare: lan luot so sanh none, lock va trylock"),
 };
 static const char *const D_MUTEX[] = {
     "Minh hoa khoa, thu khoa va thoi gian trong vung toi han.",
@@ -168,7 +168,7 @@ static int run_mutex(const ts_param_values_t *v, ts_report_t *rep)
 
 static const ts_param_def_t P_SEM[] = {
     P_INT("threads", "So thread", 1, TS_MAX_DEMO_THREADS, 10, 1, ""),
-    P_INT("resources", "So tai nguyen", 1, TS_MAX_RESOURCES, 3, 1, "pool size"),
+    P_INT("resources", "So tai nguyen", 1, TS_MAX_RESOURCES, 3, 1, "so tai nguyen"),
     P_INT("rounds", "So lan su dung moi thread", 1, 1000, 3, 1, ""),
     P_INT("hold_ms", "Thoi gian su dung (ms)", 0, 5000, 120, 10, ""),
     P_INT("think_ms", "Nghi giua cac lan (ms)", 0, 5000, 40, 10, ""),
@@ -195,11 +195,11 @@ static int run_sem(const ts_param_values_t *v, ts_report_t *rep)
 
 static const ts_param_def_t P_CV[] = {
     P_INT("waiters", "So thread cho", 1, 32, 4, 1, ""),
-    P_INT("signals", "So tin hieu", 1, 1000, 8, 1, "phase 1: one signal per ticket"),
-    P_INT("timeout_ms", "Thoi gian cho (ms)", 10, 10000, 500, 50, "phase 3: pthread_cond_timedwait"),
+    P_INT("signals", "So tin hieu", 1, 1000, 8, 1, "giai doan 1: mot tin hieu cho moi ve"),
+    P_INT("timeout_ms", "Thoi gian cho (ms)", 10, 10000, 500, 50, "giai doan 3: cho co gioi han"),
     P_INT("false_wakeups", "So lan danh thuc gia", 0, 100, 3, 1,
-          "phase 4: broadcasts while the predicate is false"),
-    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 80, 10, "pacing for the visualization"),
+          "giai doan 4: danh thuc khi dieu kien sai"),
+    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 80, 10, "do tre de quan sat"),
 };
 static const char *const D_CV[] = {
     "Minh hoa cho, bao hieu, danh thuc va het thoi gian cho.",
@@ -224,12 +224,12 @@ static int run_cv(const ts_param_values_t *v, ts_report_t *rep)
 static const ts_param_def_t P_PC[] = {
     P_INT("producers", "So producer", 1, 32, 3, 1, ""),
     P_INT("consumers", "So consumer", 1, 32, 2, 1, ""),
-    P_INT("buffer", "Kich thuoc bo dem", 1, 4096, 8, 1, "capacity of the circular buffer"),
+    P_INT("buffer", "Kich thuoc bo dem", 1, 4096, 8, 1, "suc chua bo dem vong"),
     P_INT("items", "So muc can truyen", 1, 5000000, 120, 10, ""),
     P_INT("produce_us", "Thoi gian tao (us)", 0, 1000000, 20000, 5000, ""),
     P_INT("consume_us", "Thoi gian xu ly (us)", 0, 1000000, 35000, 5000, ""),
     P_CHOICE("sync", "Dong bo", CH_PC_SYNC, 0,
-             "condvar: mutex + not_full/not_empty, semaphore: empty/full counters"),
+             "condvar: mutex va bien dieu kien; semaphore: dem o trong/day"),
 };
 static const char *const D_PC[] = {
     "Producer va consumer trao doi qua bo dem co gioi han.",
@@ -258,7 +258,7 @@ static const ts_param_def_t P_RW[] = {
     P_INT("read_us", "Thoi gian doc (us)", 0, 1000000, 20000, 5000, ""),
     P_INT("write_us", "Thoi gian ghi (us)", 0, 1000000, 30000, 5000, ""),
     P_INT("think_us", "Thoi gian nghi (us)", 0, 1000000, 10000, 5000, ""),
-    P_CHOICE("lock", "Khoa", CH_RW_LOCK, 0, "compare = rwlock then plain mutex"),
+    P_CHOICE("lock", "Khoa", CH_RW_LOCK, 0, "compare: so sanh rwlock va mutex"),
 };
 static const char *const D_RW[] = {
     "So sanh doc ghi dong thoi voi khoa mutex.",
@@ -282,12 +282,12 @@ static int run_rw(const ts_param_values_t *v, ts_report_t *rep)
 
 static const ts_param_def_t P_DL[] = {
     P_CHOICE("strategy", "Chien luoc", CH_DL, 0,
-             "detect: wait-for graph, ordering, trylock+backoff, timeout, process (isolated)"),
+             "detect: do thi cho; ordering: thu tu; trylock; timeout; process"),
     P_INT("threads", "So thread", 2, TS_DL_MAX_THREADS, 3, 1, ""),
     P_INT("rounds", "So vong moi thread", 1, 100, 3, 1, ""),
     P_INT("hold_ms", "Thoi gian giu khoa (ms)", 0, 2000, 100, 10, ""),
-    P_INT("watchdog_ms", "Watchdog (ms)", 100, 10000, 2000, 100, "process: kill after"),
-    P_INT("timeout_ms", "Gioi han cho khoa (ms)", 10, 5000, 150, 10, "timeout strategy"),
+    P_INT("watchdog_ms", "Watchdog (ms)", 100, 10000, 2000, 100, "process: thoi gian cho truoc khi dung"),
+    P_INT("timeout_ms", "Gioi han cho khoa (ms)", 10, 5000, 150, 10, "chien luoc timeout"),
 };
 static const char *const D_DL[] = {
     "Phat hien va ngan deadlock bang nhieu chien luoc.",
@@ -315,7 +315,7 @@ static const ts_param_def_t P_POOL[] = {
     P_INT("tasks", "So task", 1, 100000, 200, 50, ""),
     P_CHOICE("type", "Loai task", CH_POOL_TYPE, 3, ""),
     P_INT("scale", "Cong viec moi task", 1, 100, 10, 1, ""),
-    P_BOOL("nonblocking", "Gui khong cho", 0, "EAGAIN + retry instead of blocking"),
+    P_BOOL("nonblocking", "Gui khong cho", 0, "EAGAIN va thu lai khi hang doi day"),
 };
 static const char *const D_POOL[] = {
     "Cac worker nhan task tu hang doi co gioi han.",
@@ -425,8 +425,8 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
 /* ---------------- 12. benchmark ---------------- */
 
 static const ts_param_def_t P_BENCH[] = {
-    P_CHOICE("preset", "Cau hinh cong viec", CH_PRESET, 0, "quick: seconds, full: larger inputs"),
-    P_INT("runs", "So lan do", 1, 50, 3, 1, "plus one warm-up run"),
+    P_CHOICE("preset", "Cau hinh cong viec", CH_PRESET, 0, "quick: nhanh; full: du lieu lon"),
+    P_INT("runs", "So lan do", 1, 50, 3, 1, "them mot lan chay khoi dong"),
     P_INT("max_threads", "So thread toi da", 1, TS_MAX_DEMO_THREADS, 8, 1,
           "thread counts 1, 2, 4, ... up to this value"),
     P_CHOICE("suites", "Nhom benchmark", CH_SUITES, 0, ""),

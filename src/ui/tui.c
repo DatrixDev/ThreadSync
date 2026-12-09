@@ -1038,23 +1038,19 @@ static void handle_tasks(int ch)
 static void draw_help(void)
 {
     static const char *const L[] = {
-        "Navigation",
-        "  Up/Down (or k/j)   move          Enter   open / accept      q or Esc   back",
-        "  Left/Right (h/l)   change value  d       defaults           r or F5    run",
+        "Dieu huong",
+        "  Len/Xuong (k/j): di chuyen   Enter: mo/chon   q hoac Esc: quay lai",
+        "  Trai/Phai (h/l): doi gia tri   d: mac dinh   r hoac F5: chay",
         "",
-        "Live visualization (thread states)",
-        "  RUNNING  executing code          WAITING   blocked on a lock/semaphore/condvar",
-        "  CRITICAL inside a critical section or holding a resource",
-        "  SLEEPING simulated work/think    FINISHED/JOINED  thread ended / was joined",
-        "  ABORTED  gave up (cancel, deadlock victim, timeout)",
-        "  c        cancel the running module cooperatively (never pthread_cancel)",
+        "Trang thai thread",
+        "  RUNNING: dang chay   WAITING: dang cho khoa, semaphore hoac bien dieu kien",
+        "  CRITICAL: trong vung toi han   SLEEPING: dang nghi",
+        "  FINISHED/JOINED: da ket thuc/da join   ABORTED: da dung",
+        "  c: yeu cau dung module dang chay an toan",
         "",
-        "Report: Up/Down/PgUp/PgDn scroll, s save to results/, r run again",
-        "Logs:   1-4 minimum level, Up/PgUp scroll back, End follow",
-        "Tasks:  b batch, p/t/f/k submit, x cancel unstarted, : shell command, q stop",
-        "",
-        "Only this UI thread calls curses; workers publish state to a monitor that the",
-        "UI samples every 100 ms. Ctrl+C anywhere stops everything cleanly.",
+        "Bao cao: Len/Xuong/PgUp/PgDn: cuon   s: luu   r: chay lai",
+        "Nhat ky: 1-4: muc log   Len/PgUp: cuon   End: theo doi moi nhat",
+        "Task: b: gui loat   p/t/f/k: gui task   x: huy   : lenh   q: dung",
     };
     header("Tro giup", "nhan phim bat ky");
     for (size_t i = 0; i < TS_ARRAY_LEN(L) && (int)i + 2 < LINES - 1; i++)
