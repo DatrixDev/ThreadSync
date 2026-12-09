@@ -51,16 +51,16 @@ static const char *const CH_LEVEL[] = { "debug", "info", "warn", "error" };
 /* ---------------- 1. thread management ---------------- */
 
 static const ts_param_def_t P_THREADS[] = {
-    P_INT("threads", "So luong thread", 1, TS_MAX_DEMO_THREADS, 8, 1, "worker threads to create"),
+    P_INT("threads", "So luong thread", 1, TS_MAX_DEMO_THREADS, 8, 1, "so thread worker can tao"),
     P_INT("iterations", "Cong viec moi thread (n)", 1, 50000000, 2000000, 500000,
-          "each thread computes id * n(n+1)/2 step by step"),
-    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 40, 10, "pacing so the TUI can show states"),
-    P_BOOL("detach", "Minh hoa detached thread", 1, "also run a detached thread"),
-    P_BOOL("process", "So sanh thread va process", 1, "fork() a child to compare memory sharing"),
+          "moi thread tinh id * n(n+1)/2"),
+    P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 40, 10, "do tre de hien thi trang thai"),
+    P_BOOL("detach", "Minh hoa detached thread", 1, "chay them mot detached thread"),
+    P_BOOL("process", "So sanh thread va process", 1, "tao tien trinh con de so sanh bo nho"),
 };
 static const char *const D_THREADS[] = {
-    "pthread_create / pthread_join / pthread_detach, thread IDs, return values.",
-    "Threads of one process share memory and the PID; a fork() child does not share memory.",
+    "Tao, cho ket thuc va tach thread; xem ID va gia tri tra ve.",
+    "Thread cung tien trinh chia se bo nho; fork tao tien trinh rieng.",
     NULL };
 
 static int run_threads(const ts_param_values_t *v, ts_report_t *rep)
@@ -90,8 +90,9 @@ static const ts_param_def_t P_COMPUTE[] = {
     P_INT("block_kb", "Kich thuoc khoi (KB)", 1, 1024, 64, 16, "only for the blocks workload"),
 };
 static const char *const D_COMPUTE[] = {
-    "The same problem solved by one thread and by N threads; results must be identical.",
-    "Reports time, speedup, efficiency and the work done by every thread.", NULL };
+    "So sanh cung bai toan tren mot thread va nhieu thread.",
+    "Kiem tra ket qua, thoi gian, toc do va hieu suat.",
+    NULL };
 
 static int run_compute(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -119,8 +120,8 @@ static const ts_param_def_t P_RACE[] = {
           "widens the race window (0 = never)"),
 };
 static const char *const D_RACE[] = {
-    "Read-modify-write split into atomic_load + atomic_store loses updates without UB.",
-    "The same work with a mutex or with atomic_fetch_add is always correct.", NULL };
+    "Minh hoa cap nhat bi mat va dong bo bang mutex hoac atomic.",
+    NULL };
 
 static int run_race(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -146,8 +147,8 @@ static const ts_param_def_t P_MUTEX[] = {
     P_CHOICE("mode", "Che do", CH_MTX_MODE, 0, "compare = none, lock, trylock one after another"),
 };
 static const char *const D_MUTEX[] = {
-    "pthread_mutex_init / lock / trylock / unlock / destroy (ERRORCHECK type).",
-    "Measures occupancy of the critical section: must never exceed 1 with a mutex.", NULL };
+    "Minh hoa khoa, thu khoa va thoi gian trong vung toi han.",
+    NULL };
 
 static int run_mutex(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -173,8 +174,8 @@ static const ts_param_def_t P_SEM[] = {
     P_INT("think_ms", "Nghi giua cac lan (ms)", 0, 5000, 40, 10, ""),
 };
 static const char *const D_SEM[] = {
-    "Counting semaphore guarding a pool of N identical resources (sem_wait/sem_post).",
-    "At most N threads hold a resource at any time; sem_trywait shows the busy case.", NULL };
+    "Gioi han so thread su dung tai nguyen bang semaphore.",
+    NULL };
 
 static int run_sem(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -201,8 +202,8 @@ static const ts_param_def_t P_CV[] = {
     P_INT("delay", "Do tre moi buoc (ms)", 0, 1000, 80, 10, "pacing for the visualization"),
 };
 static const char *const D_CV[] = {
-    "pthread_cond_wait / timedwait / signal / broadcast with a while-loop predicate.",
-    "Shows signal vs broadcast, timeouts and why spurious wakeups are harmless.", NULL };
+    "Minh hoa cho, bao hieu, danh thuc va het thoi gian cho.",
+    NULL };
 
 static int run_cv(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -231,8 +232,8 @@ static const ts_param_def_t P_PC[] = {
              "condvar: mutex + not_full/not_empty, semaphore: empty/full counters"),
 };
 static const char *const D_PC[] = {
-    "Bounded circular buffer: producers block when full, consumers block when empty.",
-    "Every item is checked: nothing lost, nothing consumed twice.", NULL };
+    "Producer va consumer trao doi qua bo dem co gioi han.",
+    NULL };
 
 static int run_pc(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -260,8 +261,8 @@ static const ts_param_def_t P_RW[] = {
     P_CHOICE("lock", "Khoa", CH_RW_LOCK, 0, "compare = rwlock then plain mutex"),
 };
 static const char *const D_RW[] = {
-    "pthread_rwlock: many concurrent readers, writers exclusive.",
-    "A data invariant is checked by every reader; no fairness claim is made.", NULL };
+    "So sanh doc ghi dong thoi voi khoa mutex.",
+    NULL };
 
 static int run_rw(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -289,8 +290,8 @@ static const ts_param_def_t P_DL[] = {
     P_INT("timeout_ms", "Gioi han cho khoa (ms)", 10, 5000, 150, 10, "timeout strategy"),
 };
 static const char *const D_DL[] = {
-    "Circular wait between threads: detection with a wait-for graph, prevention by",
-    "resource ordering, trylock+backoff and timeouts. The program never hangs.", NULL };
+    "Phat hien va ngan deadlock bang nhieu chien luoc.",
+    NULL };
 
 static int run_dl(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -317,8 +318,8 @@ static const ts_param_def_t P_POOL[] = {
     P_BOOL("nonblocking", "Gui khong cho", 0, "EAGAIN + retry instead of blocking"),
 };
 static const char *const D_POOL[] = {
-    "Fixed worker threads, bounded task queue, blocking/non-blocking submit,",
-    "graceful shutdown. Every task must run exactly once with a correct result.", NULL };
+    "Cac worker nhan task tu hang doi co gioi han.",
+    NULL };
 
 static int run_pool(const ts_param_values_t *v, ts_report_t *rep)
 {
@@ -347,8 +348,7 @@ const ts_param_def_t TS_TASK_SYSTEM_PARAMS[] = {
 const int TS_TASK_SYSTEM_PARAM_COUNT = (int)TS_ARRAY_LEN(TS_TASK_SYSTEM_PARAMS);
 
 static const char *const D_TASKS[] = {
-    "Dispatcher thread -> bounded queue -> thread pool -> result store (rwlock) -> stats.",
-    "Interactive: submit/list/show/cancel/stats/wait. Non-interactive run = scripted demo.",
+    "Gui, theo doi va huy task trong he thong xu ly dong thoi.",
     NULL };
 
 static void report_out(void *ctx, const char *line)
@@ -433,8 +433,8 @@ static const ts_param_def_t P_BENCH[] = {
     P_BOOL("csv", "Xuat CSV", 1, "results/benchmark_<timestamp>.csv"),
 };
 static const char *const D_BENCH[] = {
-    "Single vs multi-thread, mutex vs atomic, pool vs thread-per-task, producer-consumer.",
-    "Warm-up + repeated runs, mean/min/max/stddev, CSV export. Numbers are measured.", NULL };
+    "Do thoi gian va so sanh hieu nang, co the xuat CSV.",
+    NULL };
 
 static int run_bench(const ts_param_values_t *v, ts_report_t *rep)
 {
