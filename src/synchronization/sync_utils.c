@@ -36,7 +36,7 @@ int ts_cond_timedwait_ns(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock
     ts_deadline_after(clock_id, timeout_ns, &deadline);
     int rc = pthread_cond_timedwait(cv, m, &deadline);
     if (rc != 0 && rc != ETIMEDOUT)
-        TS_FATAL("pthread_cond_timedwait failed: %d", rc);
+        TS_FATAL("pthread_cond_timedwait thất bại: %d", rc);
     return rc;
 }
 
@@ -47,7 +47,7 @@ int ts_sem_trywait(sem_t *sem)
         rc = sem_trywait(sem);
     } while (rc != 0 && errno == EINTR);
     if (rc != 0 && errno != EAGAIN)
-        TS_FATAL("sem_trywait failed: errno %d", errno);
+        TS_FATAL("sem_trywait thất bại: errno %d", errno);
     return rc;
 }
 
@@ -55,14 +55,14 @@ void ts_sem_wait(sem_t *sem)
 {
     while (sem_wait(sem) != 0) {
         if (errno != EINTR)
-            TS_FATAL("sem_wait failed: errno %d", errno);
+            TS_FATAL("sem_wait thất bại: errno %d", errno);
     }
 }
 
 void ts_sem_post(sem_t *sem)
 {
     if (sem_post(sem) != 0)
-        TS_FATAL("sem_post failed: errno %d", errno);
+        TS_FATAL("sem_post thất bại: errno %d", errno);
 }
 
 /* ---------------- start gate ---------------- */

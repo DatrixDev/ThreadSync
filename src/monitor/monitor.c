@@ -38,7 +38,7 @@ static atomic_uint_fast64_t g_progress_done = 0;
 static atomic_uint_fast64_t g_progress_total = 0;
 
 static const char *const STATE_NAMES[TS_THREAD_STATE_COUNT] = {
-    "NEW", "RUNNING", "WAITING", "CRITICAL", "SLEEPING", "FINISHED", "JOINED", "ABORTED"
+    "MỚI", "ĐANG CHẠY", "ĐANG CHỜ", "GIỮ KHÓA", "ĐANG NGỦ", "ĐÃ XONG", "ĐÃ THU HỒI", "ĐÃ DỪNG"
 };
 
 const char *monitor_state_name(ts_thread_state_t state)
@@ -91,7 +91,7 @@ int monitor_register(const char *role, const char *name_fmt, ...)
         ts_strlcpy(t->name, name, sizeof t->name);
         ts_strlcpy(t->role, role != NULL ? role : "", sizeof t->role);
         t->state = TS_THREAD_NEW;
-        ts_strlcpy(t->detail, "created", sizeof t->detail);
+        ts_strlcpy(t->detail, "Đã tạo", sizeof t->detail);
         t->created_ns = now;
         t->state_since_ns = now;
     }

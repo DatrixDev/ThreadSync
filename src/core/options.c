@@ -11,7 +11,7 @@ int options_parse(int argc, char **argv, int first, ts_options_t *out, char *err
         const char *arg = argv[i];
         if (strncmp(arg, "--", 2) == 0 && arg[2] != '\0') {
             if (out->count >= TS_OPT_MAX) {
-                snprintf(err, errlen, "too many options");
+                snprintf(err, errlen, "Quá nhiều tùy chọn");
                 return EINVAL;
             }
             ts_option_t *opt = &out->items[out->count];
@@ -19,7 +19,7 @@ int options_parse(int argc, char **argv, int first, ts_options_t *out, char *err
             const char *eq = strchr(key, '=');
             size_t key_len = eq != NULL ? (size_t)(eq - key) : strlen(key);
             if (key_len == 0 || key_len >= sizeof opt->key) {
-                snprintf(err, errlen, "invalid option '%s'", arg);
+                snprintf(err, errlen, "Tùy chọn '%s' không hợp lệ", arg);
                 return EINVAL;
             }
             memcpy(opt->key, key, key_len);
@@ -31,12 +31,12 @@ int options_parse(int argc, char **argv, int first, ts_options_t *out, char *err
                 value = argv[++i];
             }
             if (strlen(value) >= sizeof opt->value) {
-                snprintf(err, errlen, "value of --%s is too long", opt->key);
+                snprintf(err, errlen, "Giá trị của --%s quá dài", opt->key);
                 return EINVAL;
             }
             for (int k = 0; k < out->count; k++) {
                 if (strcmp(out->items[k].key, opt->key) == 0) {
-                    snprintf(err, errlen, "option --%s given twice", opt->key);
+                    snprintf(err, errlen, "Tùy chọn --%s xuất hiện hai lần", opt->key);
                     return EINVAL;
                 }
             }
@@ -44,7 +44,7 @@ int options_parse(int argc, char **argv, int first, ts_options_t *out, char *err
             out->count++;
         } else {
             if (out->positional_count >= TS_OPT_MAX_POS) {
-                snprintf(err, errlen, "too many arguments");
+                snprintf(err, errlen, "Quá nhiều đối số");
                 return EINVAL;
             }
             out->positional[out->positional_count++] = arg;
@@ -87,7 +87,7 @@ int options_get_long(ts_options_t *opts, const char *key, long min, long max, lo
         return 0; /* keep default */
     int rc = ts_parse_long(text, min, max, value);
     if (rc != 0)
-        snprintf(err, errlen, "--%s expects an integer in [%ld, %ld], got '%s'", key, min, max,
+        snprintf(err, errlen, "--%s cần số nguyên trong [%ld, %ld], đã nhận '%s'", key, min, max,
                  text);
     return rc;
 }
@@ -96,7 +96,7 @@ int options_check_unused(const ts_options_t *opts, char *err, size_t errlen)
 {
     for (int i = 0; i < opts->count; i++) {
         if (!opts->items[i].used) {
-            snprintf(err, errlen, "unknown option --%s", opts->items[i].key);
+            snprintf(err, errlen, "Tùy chọn --%s không hợp lệ", opts->items[i].key);
             return EINVAL;
         }
     }

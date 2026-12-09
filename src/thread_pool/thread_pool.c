@@ -58,7 +58,7 @@ struct ts_thread_pool {
     void           *discard_ctx;
 };
 
-static const char *const WORKER_STATE_NAMES[] = { "STARTING", "IDLE", "BUSY", "STOPPED" };
+static const char *const WORKER_STATE_NAMES[] = { "KHỞI TẠO", "RẢNH", "BẬN", "ĐÃ DỪNG" };
 
 const char *pool_worker_state_name(pool_worker_state_t state)
 {
@@ -78,14 +78,14 @@ static void *worker_main(void *p)
     ts_thread_pool_t *pool = ctx->pool;
     int idx = ctx->info.index;
     logger_set_thread_name("%s", ctx->info.name);
-    LOG_DEBUG(MOD, "worker started");
+    LOG_DEBUG(MOD, "Luồng xử lý đã bắt đầu");
 
     for (;;) {
         ts_lock(&pool->state_lock);
         pool->stats[idx].state = POOL_WORKER_IDLE;
         pool->stats[idx].current_tag = 0;
         ts_unlock(&pool->state_lock);
-        monitor_set_state(ctx->info.monitor_id, TS_THREAD_WAITING, "waiting for a task");
+        monitor_set_state(ctx->info.monitor_id, TS_THREAD_WAITING, "Đang chờ tác vụ");
 
         ts_task_item_t item;
         /* Blocks on the queue's not_empty condition variable: no polling. */
@@ -113,7 +113,7 @@ static void *worker_main(void *p)
         if (waited > pool->wait_ns_max)
             pool->wait_ns_max = waited;
         ts_unlock(&pool->state_lock);
-        monitor_set_state(ctx->info.monitor_id, TS_THREAD_RUNNING, "running task #%llu",
+        monitor_set_state(ctx->info.monitor_id, TS_THREAD_RUNNING, "Đang chạy tác vụ #%llu",
                           (unsigned long long)item.tag);
 
         int rc = item.fn(item.arg, item.tag, &ctx->info); /* no pool lock held */
@@ -138,8 +138,8 @@ static void *worker_main(void *p)
     ts_lock(&pool->state_lock);
     pool->stats[idx].state = POOL_WORKER_STOPPED;
     ts_unlock(&pool->state_lock);
-    monitor_set_state(ctx->info.monitor_id, TS_THREAD_FINISHED, "worker stopped");
-    LOG_DEBUG(MOD, "worker exiting");
+    monitor_set_state(ctx->info.monitor_id, TS_THREAD_FINISHED, "Luồng xử lý đã dừng");
+    LOG_DEBUG(MOD, "Luồng xử lý đang thoát");
     return NULL;
 }
 
@@ -174,19 +174,19 @@ int pool_create(ts_thread_pool_t **out, const ts_pool_config_t *cfg)
     pool->discard_ctx = cfg->discard_ctx;
     pool->created_ns = ts_now_ns();
     atomic_init(&pool->discard_mode, false);
-    const char *prefix = cfg->name_prefix != NULL ? cfg->name_prefix : "Worker";
+    const char *prefix = cfg->name_prefix != NULL ? cfg->name_prefix : "Luồng xử lý";
 
     for (int i = 0; i < cfg->workers; i++) {
         worker_ctx_t *ctx = &pool->ctx[i];
         ctx->pool = pool;
         ctx->info.index = i;
         snprintf(ctx->info.name, sizeof ctx->info.name, "%s-%02d", prefix, i + 1);
-        ctx->info.monitor_id = monitor_register("worker", "%s", ctx->info.name);
+        ctx->info.monitor_id = monitor_register("Xử lý", "%s", ctx->info.name);
         pool->stats[i].state = POOL_WORKER_STARTING;
         rc = pthread_create(&pool->threads[i], NULL, worker_main, ctx);
         if (rc != 0) {
             /* All or nothing: stop the workers already started. */
-            LOG_ERROR(MOD, "pthread_create failed for worker %d (error %d)", i + 1, rc);
+            LOG_ERROR(MOD, "pthread_create thất bại ở luồng %d (lỗi %d)", i + 1, rc);
             tq_close(&pool->queue);
             for (int k = 0; k < i; k++)
                 TS_PT_CHECK(pthread_join(pool->threads[k], NULL));
@@ -194,7 +194,7 @@ int pool_create(ts_thread_pool_t **out, const ts_pool_config_t *cfg)
         }
         pool->nthreads++;
     }
-    LOG_INFO(MOD, "thread pool started: %d workers, queue capacity %zu", cfg->workers,
+    LOG_INFO(MOD, "Đã tạo %d luồng xử lý, sức chứa hàng đợi %zu", cfg->workers,
              cfg->queue_capacity);
     *out = pool;
     return 0;
@@ -257,7 +257,7 @@ int pool_wait_idle(ts_thread_pool_t *pool, long timeout_ms)
                 break;
             }
             if (w != 0)
-                TS_FATAL("pthread_cond_timedwait failed: %d", w);
+                TS_FATAL("pthread_cond_timedwait thất bại: %d", w);
         }
     }
     ts_unlock(&pool->state_lock);
@@ -282,9 +282,9 @@ int pool_shutdown(ts_thread_pool_t *pool, pool_shutdown_mode_t mode)
 
     if (mode == POOL_SHUTDOWN_IMMEDIATE) {
         /* 2a. queued tasks are handed to on_discard instead of running */
-        LOG_INFO(MOD, "immediate shutdown: queued tasks will be discarded");
+        LOG_INFO(MOD, "Dừng ngay, sẽ hủy các tác vụ còn trong hàng");
     } else {
-        LOG_INFO(MOD, "graceful shutdown: draining %zu queued task(s)", tq_size(&pool->queue));
+        LOG_INFO(MOD, "Dừng an toàn, đang hoàn tất %zu tác vụ còn trong hàng", tq_size(&pool->queue));
     }
     tq_close(&pool->queue); /* 2. wake idle workers; they exit once the queue is empty */
     for (int i = 0; i < pool->nthreads; i++)
@@ -297,7 +297,7 @@ int pool_shutdown(ts_thread_pool_t *pool, pool_shutdown_mode_t mode)
     pool->stopped = true;
     ts_cond_broadcast(&pool->idle_cv);
     ts_unlock(&pool->state_lock);
-    LOG_INFO(MOD, "pool stopped: %llu completed, %llu failed, %llu discarded",
+    LOG_INFO(MOD, "Đã dừng nhóm luồng: %llu hoàn tất, %llu thất bại, %llu bị hủy",
              (unsigned long long)pool->completed, (unsigned long long)pool->failed,
              (unsigned long long)pool->discarded);
     return 0;

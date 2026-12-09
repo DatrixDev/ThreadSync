@@ -44,7 +44,7 @@ typedef struct {
 } ts_thread_info_t;
 
 typedef struct {
-    char label[28];
+    char label[96];
     long value;
     long max;
 } ts_gauge_t;
@@ -64,7 +64,7 @@ typedef struct {
     int        gauge_count;
     ts_gauge_t gauges[TS_MONITOR_MAX_GAUGES];
 
-    char cells_label[32];
+    char cells_label[96];
     int  cell_count;
     long cells[TS_MONITOR_MAX_CELLS];   /* -1 = empty cell */
     int  cell_head;

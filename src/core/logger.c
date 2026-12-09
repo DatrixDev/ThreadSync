@@ -82,7 +82,7 @@ int logger_init(const char *file_path)
     pthread_mutex_lock(&g_log.lock);
     g_log.file = f;
     ts_strlcpy(g_log.path, file_path, sizeof g_log.path);
-    fprintf(f, "\n===== %s %s session started %s (pid %ld) =====\n", TS_APP_NAME,
+    fprintf(f, "\n===== %s %s bắt đầu phiên %s (PID %ld) =====\n", TS_APP_NAME,
             TS_APP_VERSION, when, ts_process_id());
     fflush(f);
     pthread_mutex_unlock(&g_log.lock);
@@ -102,7 +102,7 @@ void logger_shutdown(void)
 {
     pthread_mutex_lock(&g_log.lock);
     if (g_log.file != NULL) {
-        fprintf(g_log.file, "===== session ended =====\n");
+        fprintf(g_log.file, "===== Kết thúc phiên =====\n");
         fclose(g_log.file);
         g_log.file = NULL;
     }
@@ -230,5 +230,5 @@ uint64_t logger_total_count(ts_log_level_t level)
 const char *logger_file_path(void)
 {
     /* The path is written once by logger_init() before threads start. */
-    return g_log.path[0] != '\0' ? g_log.path : "(none)";
+    return g_log.path[0] != '\0' ? g_log.path : "(trống)";
 }

@@ -44,7 +44,7 @@ struct taskmgr {
     ts_task_record_t *records;
     size_t            count;          /* records used; id = index + 1 */
 
-    /* Aggregate statistics and the "everything finished" condition. */
+    /* Aggregate statistics and the "Đã hoàn tất mọi tác vụ" condition. */
     pthread_mutex_t   stats_lock;
     pthread_cond_t    idle_cv;
     clockid_t         idle_clock;
@@ -83,12 +83,16 @@ static const char *const STATUS_NAMES[TASK_STATUS_COUNT] = { "PENDING", "QUEUED"
 
 const char *taskmgr_type_name(ts_task_type_t type)
 {
-    return ((int)type >= 0 && type < TASK_TYPE_COUNT) ? TYPE_NAMES[type] : "?";
+    static const char *const labels[TASK_TYPE_COUNT] = { "Nguyên tố", "Tổng", "Văn bản", "Tệp", "Mã kiểm", "Khối" };
+    return ((int)type >= 0 && type < TASK_TYPE_COUNT) ? labels[type] : "?";
 }
 
 const char *taskmgr_status_name(ts_task_status_t status)
 {
-    return ((int)status >= 0 && status < TASK_STATUS_COUNT) ? STATUS_NAMES[status] : "?";
+    static const char *const labels[TASK_STATUS_COUNT] = {
+        "Chờ gửi", "Trong hàng", "Đang chạy", "Hoàn tất", "Thất bại", "Đã hủy"
+    };
+    return ((int)status >= 0 && status < TASK_STATUS_COUNT) ? labels[status] : "?";
 }
 
 bool taskmgr_parse_type(const char *text, ts_task_type_t *out)
@@ -117,13 +121,13 @@ bool taskmgr_parse_status(const char *text, ts_task_status_t *out)
 
 static void reg_rdlock(taskmgr_t *tm)
 {
-    lock_order_acquire(TS_RANK_TASK_REGISTRY, "task registry (read)");
+    lock_order_acquire(TS_RANK_TASK_REGISTRY, "Danh sách tác vụ (đọc)");
     TS_PT_CHECK(pthread_rwlock_rdlock(&tm->registry));
 }
 
 static void reg_wrlock(taskmgr_t *tm)
 {
-    lock_order_acquire(TS_RANK_TASK_REGISTRY, "task registry (write)");
+    lock_order_acquire(TS_RANK_TASK_REGISTRY, "Danh sách tác vụ (ghi)");
     TS_PT_CHECK(pthread_rwlock_wrlock(&tm->registry));
 }
 
@@ -135,7 +139,7 @@ static void reg_unlock(taskmgr_t *tm)
 
 static void stats_lock(taskmgr_t *tm)
 {
-    lock_order_acquire(TS_RANK_TASK_STATS, "task stats");
+    lock_order_acquire(TS_RANK_TASK_STATS, "Thống kê tác vụ");
     ts_lock(&tm->stats_lock);
 }
 
@@ -147,7 +151,7 @@ static void stats_unlock(taskmgr_t *tm)
 
 static void intake_lock(taskmgr_t *tm)
 {
-    lock_order_acquire(TS_RANK_TASK_INTAKE, "task intake");
+    lock_order_acquire(TS_RANK_TASK_INTAKE, "Tiếp nhận tác vụ");
     ts_lock(&tm->intake_lock);
 }
 
@@ -183,19 +187,19 @@ void taskmgr_default_config(taskmgr_config_t *cfg)
 int taskmgr_validate_config(const taskmgr_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->workers < 1 || cfg->workers > TS_POOL_MAX_WORKERS) {
-        snprintf(err, errlen, "workers must be in [1, %d]", TS_POOL_MAX_WORKERS);
+        snprintf(err, errlen, "Số luồng xử lý phải từ 1 đến %d", TS_POOL_MAX_WORKERS);
         return EINVAL;
     }
     if (cfg->queue_capacity < 1 || cfg->queue_capacity > 4096) {
-        snprintf(err, errlen, "queue capacity must be in [1, 4096]");
+        snprintf(err, errlen, "Sức chứa hàng đợi phải từ 1 đến 4096");
         return EINVAL;
     }
     if (cfg->io_limit < 1 || cfg->io_limit > 64) {
-        snprintf(err, errlen, "io limit must be in [1, 64]");
+        snprintf(err, errlen, "Giới hạn I/O phải từ 1 đến 64");
         return EINVAL;
     }
     if (cfg->max_tasks < 1 || cfg->max_tasks > TS_TASK_ABS_MAX) {
-        snprintf(err, errlen, "max tasks must be in [1, %d]", TS_TASK_ABS_MAX);
+        snprintf(err, errlen, "Số tác vụ tối đa phải từ 1 đến %d", TS_TASK_ABS_MAX);
         return EINVAL;
     }
     return 0;
@@ -206,14 +210,14 @@ int taskmgr_validate_params(const ts_task_params_t *p, char *err, size_t errlen)
     switch (p->type) {
     case TASK_PRIME:
         if (p->a > p->b || p->b - p->a >= TS_TASK_MAX_RANGE || p->b > 10000000000ULL) {
-            snprintf(err, errlen, "prime range must satisfy lo <= hi <= 1e10 and hi-lo < %llu",
+            snprintf(err, errlen, "Miền số nguyên tố cần lo <= hi <= 1e10 và hi-lo < %llu",
                      (unsigned long long)TS_TASK_MAX_RANGE);
             return EINVAL;
         }
         return 0;
     case TASK_SUM:
         if (p->a < 1 || p->a > TS_TASK_MAX_RANGE) {
-            snprintf(err, errlen, "sum count must be in [1, %llu]",
+            snprintf(err, errlen, "Số phần tử cần tính tổng phải từ 1 đến %llu",
                      (unsigned long long)TS_TASK_MAX_RANGE);
             return EINVAL;
         }
@@ -222,20 +226,20 @@ int taskmgr_validate_params(const ts_task_params_t *p, char *err, size_t errlen)
     case TASK_FILE_STATS:
     case TASK_CHECKSUM:
         if (p->text[0] == '\0') {
-            snprintf(err, errlen, "%s task needs a non-empty %s", taskmgr_type_name(p->type),
-                     p->type == TASK_TEXT ? "text" : "file path");
+            snprintf(err, errlen, "Tác vụ %s cần %s khác rỗng", taskmgr_type_name(p->type),
+                     p->type == TASK_TEXT ? "text" : "đường dẫn tệp");
             return EINVAL;
         }
         return 0;
     case TASK_BLOCK:
         if (p->a < 1 || p->a > TS_TASK_MAX_BLOCK) {
-            snprintf(err, errlen, "block size must be in [1, %llu] bytes",
+            snprintf(err, errlen, "Kích thước khối phải từ 1 đến %llu byte",
                      (unsigned long long)TS_TASK_MAX_BLOCK);
             return EINVAL;
         }
         return 0;
     default:
-        snprintf(err, errlen, "unknown task type");
+        snprintf(err, errlen, "Loại tác vụ không hợp lệ");
         return EINVAL;
     }
 }
@@ -255,12 +259,12 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
     switch (p->type) {
     case TASK_PRIME:
         *value = ts_count_primes(p->a, p->b);
-        snprintf(text, tlen, "%llu primes in [%llu, %llu]", (unsigned long long)*value,
+        snprintf(text, tlen, "%llu số nguyên tố trong [%llu, %llu]", (unsigned long long)*value,
                  (unsigned long long)p->a, (unsigned long long)p->b);
         return 0;
     case TASK_SUM:
         *value = ts_generated_sum(p->a, p->b);
-        snprintf(text, tlen, "sum of %llu values (seed %llu) = %llu", (unsigned long long)p->a,
+        snprintf(text, tlen, "Tổng %llu giá trị (hạt giống %llu) = %llu", (unsigned long long)p->a,
                  (unsigned long long)p->b, (unsigned long long)*value);
         return 0;
     case TASK_TEXT:
@@ -269,7 +273,7 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
         ts_text_stats_finish(&st);
         ts_text_top_letters(&st, top, sizeof top);
         *value = st.words;
-        snprintf(text, tlen, "words %llu, chars %llu, letters %llu, longest %llu, top %s",
+        snprintf(text, tlen, "%llu từ, %llu ký tự, %llu chữ cái, từ dài nhất %llu, phổ biến nhất %s",
                  (unsigned long long)st.words, (unsigned long long)st.bytes,
                  (unsigned long long)st.letters, (unsigned long long)st.longest_word, top);
         return 0;
@@ -278,7 +282,7 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
         if (rc != 0)
             return rc;
         *value = st.bytes;
-        snprintf(text, tlen, "lines %llu, words %llu, bytes %llu", (unsigned long long)st.lines,
+        snprintf(text, tlen, "%llu dòng, %llu từ, %llu byte", (unsigned long long)st.lines,
                  (unsigned long long)st.words, (unsigned long long)st.bytes);
         return 0;
     }
@@ -288,14 +292,14 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
         if (rc != 0)
             return rc;
         *value = crc;
-        snprintf(text, tlen, "CRC-32 %08x over %llu bytes", (unsigned)crc,
+        snprintf(text, tlen, "CRC-32 %08x trên %llu byte", (unsigned)crc,
                  (unsigned long long)st.bytes);
         return 0;
     }
     case TASK_BLOCK: {
         uint8_t *buf = malloc((size_t)p->a);
         if (buf == NULL) {
-            snprintf(err, elen, "cannot allocate %llu bytes", (unsigned long long)p->a);
+            snprintf(err, elen, "Không cấp phát được %llu byte", (unsigned long long)p->a);
             return ENOMEM;
         }
         ts_block_generate(buf, (size_t)p->a, p->b);
@@ -309,12 +313,12 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
         }
         free(buf);
         *value = hash;
-        snprintf(text, tlen, "fnv1a %016llx, min %u, max %u, mean %.2f",
+        snprintf(text, tlen, "FNV-1a %016llx, nhỏ nhất %u, lớn nhất %u, trung bình %.2f",
                  (unsigned long long)hash, mn, mx, (double)total / (double)p->a);
         return 0;
     }
     default:
-        snprintf(err, elen, "unknown task type");
+        snprintf(err, elen, "Loại tác vụ không hợp lệ");
         return EINVAL;
     }
 }
@@ -322,9 +326,9 @@ static int run_kernel(const ts_task_params_t *p, uint64_t *value, char *text, si
 static void io_acquire(taskmgr_t *tm, const ts_worker_info_t *w, uint64_t id)
 {
     if (sem_trywait(&tm->io_sem) != 0) {
-        monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "task #%llu: waiting I/O slot (sem)",
+        monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Tác vụ #%llu đang chờ suất I/O",
                           (unsigned long long)id);
-        LOG_DEBUG(MOD, "task #%llu waits for an I/O slot", (unsigned long long)id);
+        LOG_DEBUG(MOD, "Tác vụ #%llu chờ suất I/O", (unsigned long long)id);
         ts_sem_wait(&tm->io_sem);
     }
     int now = atomic_fetch_add(&tm->io_active, 1) + 1;
@@ -360,9 +364,9 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
     stats_unlock(tm);
     reg_unlock(tm);
 
-    monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "task #%llu (%s)",
+    monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "Tác vụ #%llu (%s)",
                       (unsigned long long)id, taskmgr_type_name(params.type));
-    LOG_INFO(MOD, "Task #%llu started (%s)", (unsigned long long)id,
+    LOG_INFO(MOD, "Tác vụ #%llu bắt đầu (%s)", (unsigned long long)id,
              taskmgr_type_name(params.type));
 
     char text[TS_TASK_RESULT_LEN] = "";
@@ -372,7 +376,7 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
     if (io)
         io_acquire(tm, w, id);
     if (io)
-        monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "task #%llu (%s, I/O slot)",
+        monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "Tác vụ #%llu (%s, đã nhận suất I/O)",
                           (unsigned long long)id, taskmgr_type_name(params.type));
     int rc = run_kernel(&params, &value, text, sizeof text, err, sizeof err);
     if (io)
@@ -413,10 +417,10 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
     reg_unlock(tm);
 
     if (rc == 0)
-        LOG_INFO(MOD, "Task #%llu completed in %.3f ms: %s", (unsigned long long)id,
+        LOG_INFO(MOD, "Tác vụ #%llu hoàn tất sau %.3f ms: %s", (unsigned long long)id,
                  ts_ns_to_ms(exec), text);
     else
-        LOG_WARN(MOD, "Task #%llu FAILED: %s", (unsigned long long)id, err);
+        LOG_WARN(MOD, "Tác vụ #%llu thất bại: %s", (unsigned long long)id, err);
     return rc == 0 ? 0 : 1;
 }
 
@@ -442,12 +446,12 @@ static void mark_cancelled_locked(taskmgr_t *tm, ts_task_record_t *rec, const ch
 static void *dispatcher_main(void *p)
 {
     taskmgr_t *tm = p;
-    logger_set_thread_name("Dispatcher");
-    LOG_DEBUG(MOD, "dispatcher started");
+    logger_set_thread_name("Bộ điều phối");
+    LOG_DEBUG(MOD, "Bộ điều phối đã khởi động");
     for (;;) {
         intake_lock(tm);
         while (tm->intake_count == 0 && !tm->intake_closed) {
-            monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_WAITING, "waiting for input");
+            monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_WAITING, "Đang chờ dữ liệu vào");
             ts_cond_wait(&tm->intake_cv, &tm->intake_lock);
         }
         if (tm->intake_count == 0) { /* closed and empty */
@@ -473,7 +477,7 @@ static void *dispatcher_main(void *p)
         stats_unlock(tm);
         reg_unlock(tm);
 
-        monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_RUNNING, "dispatching #%llu",
+        monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_RUNNING, "Đang điều phối #%llu",
                           (unsigned long long)id);
         /* Blocks while the bounded queue is full: the dispatcher is the
          * producer of the pool queue. */
@@ -482,14 +486,14 @@ static void *dispatcher_main(void *p)
             reg_wrlock(tm);
             rec = &tm->records[id - 1];
             if (rec->status == TASK_QUEUED)
-                mark_cancelled_locked(tm, rec, "rejected by the thread pool");
+                mark_cancelled_locked(tm, rec, "Nhóm luồng từ chối tác vụ");
             reg_unlock(tm);
-            LOG_WARN(MOD, "Task #%llu rejected by the pool (error %d)", (unsigned long long)id, rc);
+            LOG_WARN(MOD, "Nhóm luồng từ chối tác vụ #%llu (lỗi %d)", (unsigned long long)id, rc);
         } else {
-            LOG_DEBUG(MOD, "Task #%llu queued", (unsigned long long)id);
+            LOG_DEBUG(MOD, "Tác vụ #%llu đã vào hàng đợi", (unsigned long long)id);
         }
     }
-    monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_FINISHED, "dispatcher stopped");
+    monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_FINISHED, "Bộ điều phối đã dừng");
     return NULL;
 }
 
@@ -537,16 +541,16 @@ int taskmgr_create(taskmgr_t **out, const taskmgr_config_t *cfg)
     tm->accepting = true;
     tm->created_ns = ts_now_ns();
 
-    ts_pool_config_t pcfg = { cfg->workers, (size_t)cfg->queue_capacity, "Worker", NULL, NULL };
+    ts_pool_config_t pcfg = { cfg->workers, (size_t)cfg->queue_capacity, "Luồng xử lý", NULL, NULL };
     if ((rc = pool_create(&tm->pool, &pcfg)) != 0)
         goto fail_sem;
-    tm->dispatcher_monitor_id = monitor_register("dispatch", "Dispatcher");
+    tm->dispatcher_monitor_id = monitor_register("Điều phối", "Bộ điều phối");
     if ((rc = pthread_create(&tm->dispatcher, NULL, dispatcher_main, tm)) != 0) {
         pool_destroy(tm->pool);
         goto fail_sem;
     }
     tm->dispatcher_started = true;
-    LOG_INFO(MOD, "Concurrent Task Processing System started: %d workers, queue %d, I/O limit %d",
+    LOG_INFO(MOD, "Hệ thống tác vụ đã chạy: %d luồng, hàng đợi %d, giới hạn I/O %d",
              cfg->workers, cfg->queue_capacity, cfg->io_limit);
     *out = tm;
     return 0;
@@ -581,13 +585,13 @@ int taskmgr_submit(taskmgr_t *tm, const ts_task_params_t *params, uint64_t *id_o
     if (!tm->accepting) {
         stats_unlock(tm);
         reg_unlock(tm);
-        snprintf(err, errlen, "the system is draining and does not accept new tasks");
+        snprintf(err, errlen, "Đang xử lý nốt các tác vụ đã nhận, đã ngừng nhận tác vụ mới");
         return ECANCELED;
     }
     if (tm->count >= tm->cfg.max_tasks) {
         stats_unlock(tm);
         reg_unlock(tm);
-        snprintf(err, errlen, "task registry is full (%zu tasks)", tm->cfg.max_tasks);
+        snprintf(err, errlen, "Danh sách đã đầy (%zu tác vụ)", tm->cfg.max_tasks);
         return ENOSPC;
     }
     ts_task_record_t *rec = &tm->records[tm->count];
@@ -613,7 +617,7 @@ int taskmgr_submit(taskmgr_t *tm, const ts_task_params_t *params, uint64_t *id_o
     ts_cond_signal(&tm->intake_cv);
     intake_unlock(tm);
 
-    LOG_INFO(MOD, "Task #%llu submitted (%s)", (unsigned long long)id,
+    LOG_INFO(MOD, "Đã gửi tác vụ #%llu (%s)", (unsigned long long)id,
              taskmgr_type_name(params->type));
     if (id_out != NULL)
         *id_out = id;
@@ -632,9 +636,9 @@ int taskmgr_cancel(taskmgr_t *tm, uint64_t id)
         reg_unlock(tm);
         return EBUSY;
     }
-    mark_cancelled_locked(tm, rec, "cancelled by user");
+    mark_cancelled_locked(tm, rec, "Người dùng đã hủy");
     reg_unlock(tm);
-    LOG_INFO(MOD, "Task #%llu cancelled", (unsigned long long)id);
+    LOG_INFO(MOD, "Đã hủy tác vụ #%llu", (unsigned long long)id);
     return 0;
 }
 
@@ -645,13 +649,13 @@ static size_t cancel_all_unstarted(taskmgr_t *tm)
     for (size_t i = 0; i < tm->count; i++) {
         ts_task_record_t *rec = &tm->records[i];
         if (rec->status == TASK_PENDING || rec->status == TASK_QUEUED) {
-            mark_cancelled_locked(tm, rec, "cancelled at shutdown");
+            mark_cancelled_locked(tm, rec, "Đã hủy khi dừng hệ thống");
             n++;
         }
     }
     reg_unlock(tm);
     if (n > 0)
-        LOG_INFO(MOD, "%zu unstarted task(s) cancelled", n);
+        LOG_INFO(MOD, "Đã hủy %zu tác vụ chưa chạy", n);
     return n;
 }
 
@@ -757,7 +761,7 @@ int taskmgr_drain(taskmgr_t *tm)
     stats_lock(tm);
     tm->accepting = false; /* 1. no new task from now on */
     stats_unlock(tm);
-    LOG_INFO(MOD, "drain: no longer accepting tasks, finishing accepted ones");
+    LOG_INFO(MOD, "Đã ngừng nhận tác vụ mới, đang hoàn tất tác vụ đã nhận");
 
     if (taskmgr_wait_all(tm, -1) == EINTR) { /* 2. finish accepted tasks */
         cancel_all_unstarted(tm);            /*    interrupted: skip unstarted */
@@ -778,7 +782,7 @@ int taskmgr_drain(taskmgr_t *tm)
 
     pool_shutdown(tm->pool, POOL_SHUTDOWN_GRACEFUL); /* 4. stop and join workers */
     tm->drained = true;
-    LOG_INFO(MOD, "drain complete: %llu completed, %llu failed, %llu cancelled",
+    LOG_INFO(MOD, "Hoàn tất: %llu thành công, %llu thất bại, %llu đã hủy",
              (unsigned long long)tm->completed, (unsigned long long)tm->failed,
              (unsigned long long)tm->cancelled);
     return 0;

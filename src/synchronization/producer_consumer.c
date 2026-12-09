@@ -88,24 +88,24 @@ void pc_default_config(pc_config_t *cfg)
 int pc_validate(const pc_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->producers < 1 || cfg->producers > 32 || cfg->consumers < 1 || cfg->consumers > 32) {
-        snprintf(err, errlen, "producers and consumers must be in [1, 32]");
+        snprintf(err, errlen, "Số luồng tạo và tiêu thụ phải từ 1 đến 32");
         return EINVAL;
     }
     if (cfg->buffer_size < 1 || cfg->buffer_size > 4096) {
-        snprintf(err, errlen, "buffer size must be in [1, 4096]");
+        snprintf(err, errlen, "Sức chứa bộ đệm phải từ 1 đến 4096");
         return EINVAL;
     }
     if (cfg->items < 1 || cfg->items > 5000000L) {
-        snprintf(err, errlen, "items must be in [1, 5000000]");
+        snprintf(err, errlen, "Số phần tử phải từ 1 đến 5000000");
         return EINVAL;
     }
     if (cfg->produce_us < 0 || cfg->produce_us > 1000000 || cfg->consume_us < 0 ||
         cfg->consume_us > 1000000) {
-        snprintf(err, errlen, "produce/consume time must be in [0, 1000000] us");
+        snprintf(err, errlen, "Thời gian tạo và xử lý phải từ 0 đến 1000000 µs");
         return EINVAL;
     }
     if ((int)cfg->sync < 0 || cfg->sync > PC_SYNC_SEMAPHORE) {
-        snprintf(err, errlen, "unknown synchronization variant");
+        snprintf(err, errlen, "Cơ chế đồng bộ không hợp lệ");
         return EINVAL;
     }
     return 0;
@@ -128,11 +128,11 @@ static void publish_buffer_locked(pc_shared_t *sh)
         if (pos < (size_t)shown && cq_peek(&sh->ring, k, &item) == 0)
             cells[pos] = item;
     }
-    monitor_set_cells("Bounded buffer (circular queue)", cells, shown, (int)sh->ring.head,
+    monitor_set_cells("Bộ đệm giới hạn (hàng đợi vòng)", cells, shown, (int)sh->ring.head,
                       (int)sh->ring.tail);
-    monitor_set_gauge(0, "Buffer fill", (long)count, (long)cap);
-    monitor_set_gauge(1, "Da tao", atomic_load(&sh->produced), sh->total);
-    monitor_set_gauge(2, "Da xu ly", atomic_load(&sh->consumed), sh->total);
+    monitor_set_gauge(0, "Số phần tử trong bộ đệm", (long)count, (long)cap);
+    monitor_set_gauge(1, "Đã tạo", atomic_load(&sh->produced), sh->total);
+    monitor_set_gauge(2, "Đã xử lý", atomic_load(&sh->consumed), sh->total);
 }
 
 static void note_fill_locked(pc_shared_t *sh)
@@ -150,7 +150,7 @@ static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
         ts_lock(&sh->lock);
         while (cq_is_full(&sh->ring)) {           /* never write into a full buffer */
             atomic_fetch_add(&sh->producer_waits, 1);
-            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer FULL: wait not_full");
+            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm đầy, chờ not_full");
             ts_cond_wait(&sh->not_full, &sh->lock);
         }
         cq_push(&sh->ring, &item);
@@ -161,7 +161,7 @@ static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
     } else {
         if (ts_sem_trywait(&sh->empty_slots) != 0) { /* no free slot right now */
             atomic_fetch_add(&sh->producer_waits, 1);
-            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer FULL: sem_wait(empty)");
+            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm đầy, chờ sem_wait(empty)");
             ts_sem_wait(&sh->empty_slots);
         }
         ts_lock(&sh->lock);
@@ -180,7 +180,7 @@ static bool buffer_get(pc_shared_t *sh, pc_thread_t *t, long *item)
         ts_lock(&sh->lock);
         while (cq_is_empty(&sh->ring) && !sh->producers_done) { /* never read empty */
             atomic_fetch_add(&sh->consumer_waits, 1);
-            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer EMPTY: wait not_empty");
+            monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm rỗng, chờ not_empty");
             ts_cond_wait(&sh->not_empty, &sh->lock);
         }
         if (cq_is_empty(&sh->ring)) { /* producers done and buffer drained */
@@ -195,7 +195,7 @@ static bool buffer_get(pc_shared_t *sh, pc_thread_t *t, long *item)
     }
     if (ts_sem_trywait(&sh->full_slots) != 0) {
         atomic_fetch_add(&sh->consumer_waits, 1);
-        monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "buffer EMPTY: sem_wait(full)");
+        monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm rỗng, chờ sem_wait(full)");
         ts_sem_wait(&sh->full_slots);
     }
     ts_lock(&sh->lock);
@@ -210,23 +210,23 @@ static void *producer_main(void *p)
 {
     pc_thread_t *t = p;
     pc_shared_t *sh = t->sh;
-    logger_set_thread_name("Producer-%02d", t->index + 1);
+    logger_set_thread_name("Bên tạo-%02d", t->index + 1);
     for (;;) {
         if (ts_cancel_requested())
             break; /* stop creating new items; already claimed ones are delivered */
         long item = atomic_fetch_add(&sh->next_item, 1);
         if (item > sh->total)
             break;
-        monitor_set_state(t->monitor_id, TS_THREAD_RUNNING, "producing item #%ld", item);
+        monitor_set_state(t->monitor_id, TS_THREAD_RUNNING, "Đang tạo phần tử #%ld", item);
         if (sh->produce_us > 0)
             ts_pause_us((uint64_t)sh->produce_us);
         buffer_put(sh, t, item);
         atomic_fetch_add(&sh->produced, 1);
         t->count++;
         monitor_add_ops(t->monitor_id, 1);
-        LOG_DEBUG(MOD, "put item #%ld", item);
+        LOG_DEBUG(MOD, "Đã thêm phần tử #%ld", item);
     }
-    monitor_set_state(t->monitor_id, TS_THREAD_FINISHED, "produced %ld items", t->count);
+    monitor_set_state(t->monitor_id, TS_THREAD_FINISHED, "Đã tạo %ld phần tử", t->count);
     return NULL;
 }
 
@@ -234,7 +234,7 @@ static void *consumer_main(void *p)
 {
     pc_thread_t *t = p;
     pc_shared_t *sh = t->sh;
-    logger_set_thread_name("Consumer-%02d", t->index + 1);
+    logger_set_thread_name("Bên nhận-%02d", t->index + 1);
     long item;
     while (buffer_get(sh, t, &item)) {
         if (item < 1 || item > sh->total) {
@@ -247,12 +247,12 @@ static void *consumer_main(void *p)
         monitor_add_progress(1);
         t->count++;
         monitor_add_ops(t->monitor_id, 1);
-        monitor_set_state(t->monitor_id, TS_THREAD_RUNNING, "processing item #%ld", item);
-        LOG_DEBUG(MOD, "got item #%ld", item);
+        monitor_set_state(t->monitor_id, TS_THREAD_RUNNING, "Đang xử lý phần tử #%ld", item);
+        LOG_DEBUG(MOD, "Đã nhận phần tử #%ld", item);
         if (sh->consume_us > 0)
             ts_pause_us((uint64_t)sh->consume_us);
     }
-    monitor_set_state(t->monitor_id, TS_THREAD_FINISHED, "consumed %ld items", t->count);
+    monitor_set_state(t->monitor_id, TS_THREAD_FINISHED, "Đã xử lý %ld phần tử", t->count);
     return NULL;
 }
 
@@ -337,9 +337,9 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
         return rc;
     }
     monitor_set_progress(0, (uint64_t)cfg->items);
-    monitor_set_status("%d producers, %d consumers, buffer %d, %s", cfg->producers,
+    monitor_set_status("%d luồng tạo, %d luồng nhận, bộ đệm %d, %s", cfg->producers,
                        cfg->consumers, cfg->buffer_size, pc_sync_name(cfg->sync));
-    LOG_INFO(MOD, "%d producers / %d consumers, buffer %d, %ld items, %s", cfg->producers,
+    LOG_INFO(MOD, "%d luồng tạo / %d luồng nhận, bộ đệm %d, %ld phần tử, %s", cfg->producers,
              cfg->consumers, cfg->buffer_size, cfg->items, pc_sync_name(cfg->sync));
     ts_lock(&sh->lock);
     publish_buffer_locked(sh);
@@ -351,7 +351,7 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
     for (int i = 0; i < cfg->consumers; i++) {
         cons[i].sh = sh;
         cons[i].index = i;
-        cons[i].monitor_id = monitor_register("consumer", "Consumer-%02d", i + 1);
+        cons[i].monitor_id = monitor_register("Nhận", "Bên nhận-%02d", i + 1);
         if ((rc = pthread_create(&ctid[i], NULL, consumer_main, &cons[i])) != 0)
             break;
         cons_created++;
@@ -359,13 +359,13 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
     for (int i = 0; rc == 0 && i < cfg->producers; i++) {
         prod[i].sh = sh;
         prod[i].index = i;
-        prod[i].monitor_id = monitor_register("producer", "Producer-%02d", i + 1);
+        prod[i].monitor_id = monitor_register("Tạo", "Bên tạo-%02d", i + 1);
         if ((rc = pthread_create(&ptid[i], NULL, producer_main, &prod[i])) != 0)
             break;
         prod_created++;
     }
     if (rc != 0) {
-        LOG_ERROR(MOD, "pthread_create failed (%d): stopping cleanly", rc);
+        LOG_ERROR(MOD, "pthread_create thất bại (%d), đang dừng an toàn", rc);
         atomic_store(&sh->next_item, cfg->items + 1); /* no more items will be produced */
     }
 
@@ -411,9 +411,9 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
     res->cancelled = ts_cancel_requested();
     res->ok = res->lost == 0 && res->duplicates == 0 && res->consumed == res->produced &&
               res->max_fill <= cfg->buffer_size && (res->cancelled || res->produced == cfg->items);
-    LOG_INFO(MOD, "produced %ld, consumed %ld, lost %ld, duplicates %ld, %.1f items/s",
+    LOG_INFO(MOD, "Đã tạo %ld, xử lý %ld, mất %ld, trùng %ld, %.1f phần tử/s",
              res->produced, res->consumed, res->lost, res->duplicates, res->throughput);
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
 
     shared_destroy(sh);
     free(sh);
@@ -427,43 +427,41 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
 void pc_report(const pc_config_t *cfg, const pc_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "Producer / consumer", "%d / %d", cfg->producers, cfg->consumers);
-    report_kv(rep, "Buffer size (circular queue)", "%d", cfg->buffer_size);
-    report_kv(rep, "Total items", "%ld", cfg->items);
-    report_kv(rep, "Produce / consume time", "%d us / %d us", cfg->produce_us, cfg->consume_us);
-    report_kv(rep, "Synchronization", "%s", pc_sync_name(cfg->sync));
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Luồng tạo / luồng nhận", "%d / %d", cfg->producers, cfg->consumers);
+    report_kv(rep, "Sức chứa hàng đợi vòng", "%d", cfg->buffer_size);
+    report_kv(rep, "Tổng số phần tử", "%ld", cfg->items);
+    report_kv(rep, "Thời gian tạo / xử lý", "%d us / %d us", cfg->produce_us, cfg->consume_us);
+    report_kv(rep, "Cơ chế đồng bộ", "%s", pc_sync_name(cfg->sync));
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled: producers stopped early, buffer drained");
+        report_line(rep, RPT_WARN, "Đã hủy, luồng tạo đã dừng và bộ đệm đã được xử lý hết");
 
-    report_header(rep, "Ket qua");
-    report_kv(rep, "Produced / consumed", "%ld / %ld", res->produced, res->consumed);
-    report_kv(rep, "Lost / duplicated items", "%ld / %ld", res->lost, res->duplicates);
-    report_kv(rep, "Maximum buffer fill", "%d / %d", res->max_fill, cfg->buffer_size);
-    report_kv(rep, "Producer waits (buffer full)", "%ld", res->producer_waits);
-    report_kv(rep, "Consumer waits (buffer empty)", "%ld", res->consumer_waits);
-    report_kv(rep, "Thong luong", "%.1f items/s", res->throughput);
+    report_header(rep, "Kết quả");
+    report_kv(rep, "Đã tạo / đã xử lý", "%ld / %ld", res->produced, res->consumed);
+    report_kv(rep, "Số phần tử mất / trùng", "%ld / %ld", res->lost, res->duplicates);
+    report_kv(rep, "Số phần tử trong bộ đệm cao nhất", "%d / %d", res->max_fill, cfg->buffer_size);
+    report_kv(rep, "Số lần luồng tạo chờ vì đầy", "%ld", res->producer_waits);
+    report_kv(rep, "Số lần luồng nhận chờ vì rỗng", "%ld", res->consumer_waits);
+    report_kv(rep, "Thông lượng", "%.1f phần tử/s", res->throughput);
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
-    report_kv(rep, "Tong thoi gian", "%s", buf);
+    report_kv(rep, "Tổng thời gian", "%s", buf);
     for (int i = 0; i < cfg->producers; i++)
-        report_kv(rep, i == 0 ? "Items per producer" : "", "Producer-%02d: %ld", i + 1,
+        report_kv(rep, i == 0 ? "Số phần tử mỗi luồng tạo" : "", "Luồng tạo-%02d: %ld", i + 1,
                   res->per_producer[i]);
     for (int i = 0; i < cfg->consumers; i++)
-        report_kv(rep, i == 0 ? "Items per consumer" : "", "Consumer-%02d: %ld", i + 1,
+        report_kv(rep, i == 0 ? "Số phần tử mỗi luồng nhận" : "", "Luồng nhận-%02d: %ld", i + 1,
                   res->per_consumer[i]);
 
-    report_header(rep, "Tu kiem tra");
-    report_check(rep, res->max_fill <= cfg->buffer_size, "never wrote into a full buffer");
-    report_check(rep, res->lost == 0, "no item lost");
-    report_check(rep, res->duplicates == 0, "no item processed twice");
-    report_check(rep, res->consumed == res->produced, "every produced item was consumed");
+    report_header(rep, "Tự kiểm tra");
+    report_check(rep, res->max_fill <= cfg->buffer_size, "Không ghi vào bộ đệm đầy");
+    report_check(rep, res->lost == 0, "Không mất phần tử");
+    report_check(rep, res->duplicates == 0, "Không xử lý trùng phần tử");
+    report_check(rep, res->consumed == res->produced, "Đã xử lý mọi phần tử được tạo");
     if (!res->cancelled)
-        report_check(rep, res->produced == cfg->items, "all %ld items were produced", cfg->items);
-    report_check(rep, true, "all threads terminated (joined) - clean shutdown");
+        report_check(rep, res->produced == cfg->items, "Đã tạo đủ %ld phần tử", cfg->items);
+    report_check(rep, true, "Đã chờ và thu hồi toàn bộ luồng");
     if (cfg->produce_us < cfg->consume_us * cfg->producers / (cfg->consumers > 0 ? cfg->consumers : 1))
-        report_line(rep, RPT_NOTE, "Producers are faster than consumers: the buffer fills up "
-                                   "and producers wait on 'not full'.");
+        report_line(rep, RPT_NOTE, "Khi luồng tạo nhanh hơn luồng nhận, bộ đệm đầy và luồng tạo phải chờ chỗ trống.");
     else
-        report_line(rep, RPT_NOTE, "Consumers keep up with producers: consumers mostly wait on "
-                                   "'not empty'.");
+        report_line(rep, RPT_NOTE, "Khi luồng nhận theo kịp luồng tạo, chúng chủ yếu chờ phần tử mới.");
 }

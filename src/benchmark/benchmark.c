@@ -62,43 +62,43 @@ void bench_default_config(bench_config_t *cfg, bool quick)
 int bench_validate(const bench_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->runs < 1 || cfg->runs > 50) {
-        snprintf(err, errlen, "runs must be in [1, 50]");
+        snprintf(err, errlen, "Số lần đo phải từ 1 đến 50");
         return EINVAL;
     }
     if (cfg->warmup < 0 || cfg->warmup > 5) {
-        snprintf(err, errlen, "warmup must be in [0, 5]");
+        snprintf(err, errlen, "Số lần khởi động phải từ 0 đến 5");
         return EINVAL;
     }
     if (cfg->thread_count_n < 1 || cfg->thread_count_n > TS_BENCH_MAX_THREAD_COUNTS) {
-        snprintf(err, errlen, "between 1 and %d thread counts are required",
+        snprintf(err, errlen, "Cần từ 1 đến %d cấu hình số luồng",
                  TS_BENCH_MAX_THREAD_COUNTS);
         return EINVAL;
     }
     for (int i = 0; i < cfg->thread_count_n; i++) {
         if (cfg->thread_counts[i] < 1 || cfg->thread_counts[i] > TS_MAX_DEMO_THREADS) {
-            snprintf(err, errlen, "thread counts must be in [1, %d]", TS_MAX_DEMO_THREADS);
+            snprintf(err, errlen, "Số luồng phải từ 1 đến %d", TS_MAX_DEMO_THREADS);
             return EINVAL;
         }
     }
     if (cfg->suites == 0 || (cfg->suites & ~(unsigned)BENCH_SUITE_ALL) != 0) {
-        snprintf(err, errlen, "invalid suite selection");
+        snprintf(err, errlen, "Nhóm phép đo không hợp lệ");
         return EINVAL;
     }
     if (cfg->array_size < 1000 || cfg->array_size > 50000000L ||
         cfg->prime_limit < 1000 || cfg->prime_limit > 50000000L) {
-        snprintf(err, errlen, "array size and prime limit must be in [1000, 50000000]");
+        snprintf(err, errlen, "Kích thước mảng và giới hạn nguyên tố phải từ 1000 đến 50000000");
         return EINVAL;
     }
     if (cfg->counter_ops < 1000 || cfg->counter_ops > 500000000L) {
-        snprintf(err, errlen, "counter operations must be in [1000, 500000000]");
+        snprintf(err, errlen, "Số lượt tăng bộ đếm phải từ 1000 đến 500000000");
         return EINVAL;
     }
     if (cfg->pool_tasks < 10 || cfg->pool_tasks > 100000) {
-        snprintf(err, errlen, "pool tasks must be in [10, 100000]");
+        snprintf(err, errlen, "Số tác vụ phải từ 10 đến 100000");
         return EINVAL;
     }
     if (cfg->pc_items < 100 || cfg->pc_items > 5000000L) {
-        snprintf(err, errlen, "producer-consumer items must be in [100, 5000000]");
+        snprintf(err, errlen, "Số phần tử trao đổi phải từ 100 đến 5000000");
         return EINVAL;
     }
     return 0;
@@ -109,7 +109,7 @@ int bench_parse_thread_list(const char *text, bench_config_t *cfg, char *err, si
     char buf[128];
     int n = 0;
     if (strlen(text) >= sizeof buf) {
-        snprintf(err, errlen, "thread list too long");
+        snprintf(err, errlen, "Danh sách số luồng quá dài");
         return EINVAL;
     }
     ts_strlcpy(buf, text, sizeof buf);
@@ -119,11 +119,11 @@ int bench_parse_thread_list(const char *text, bench_config_t *cfg, char *err, si
             *next++ = '\0';
         long v;
         if (n >= TS_BENCH_MAX_THREAD_COUNTS) {
-            snprintf(err, errlen, "at most %d thread counts", TS_BENCH_MAX_THREAD_COUNTS);
+            snprintf(err, errlen, "Tối đa %d cấu hình số luồng", TS_BENCH_MAX_THREAD_COUNTS);
             return EINVAL;
         }
         if (ts_parse_long(ts_trim(tok), 1, TS_MAX_DEMO_THREADS, &v) != 0) {
-            snprintf(err, errlen, "invalid thread count '%s' (1..%d, comma separated)", tok,
+            snprintf(err, errlen, "Số luồng '%s' không hợp lệ (1..%d, cách nhau bằng dấu phẩy)", tok,
                      TS_MAX_DEMO_THREADS);
             return EINVAL;
         }
@@ -226,7 +226,7 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
         row->completed = units;
         row->verified = true;
     }
-    LOG_INFO(MOD, "%s single-thread baseline %.3f ms (value %llu)", workload, baseline_ms,
+    LOG_INFO(MOD, "%s đơn luồng %.3f ms (kết quả %llu)", workload, baseline_ms,
              (unsigned long long)expected);
 
     for (int i = 0; i < cfg->thread_count_n && !stop_requested(res); i++) {
@@ -256,8 +256,8 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
         row->efficiency = row->speedup / t;
         row->completed = units;
         row->verified = verified;
-        LOG_INFO(MOD, "%s %d threads: mean %.3f ms, speedup %.2f%s", workload, t, row->mean_ms,
-                 row->speedup, verified ? "" : " (RESULT MISMATCH)");
+        LOG_INFO(MOD, "%s %d luồng: trung bình %.3f ms, tăng tốc %.2f%s", workload, t, row->mean_ms,
+                 row->speedup, verified ? "" : " (KẾT QUẢ LỆCH)");
     }
 out:
     pcomp_free(data);
@@ -360,7 +360,7 @@ static int suite_sync(const bench_config_t *cfg, bench_result_t *res)
 {
     char workload[48];
     double ms[50];
-    snprintf(workload, sizeof workload, "counter ops=%ld", cfg->counter_ops);
+    snprintf(workload, sizeof workload, "%ld thao tác đếm", cfg->counter_ops);
     double baseline_ms = 0;
 
     struct {
@@ -500,7 +500,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
     if (tasks == NULL)
         return ENOMEM;
     char workload[48];
-    snprintf(workload, sizeof workload, "%ld small prime tasks", n);
+    snprintf(workload, sizeof workload, "%ld tác vụ đếm số nguyên tố", n);
     prepare_small_tasks(tasks, n);
     for (long i = 0; i < n; i++) /* sequential reference */
         tasks[i].result = ts_count_primes(tasks[i].lo, tasks[i].hi);
@@ -569,7 +569,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
 static int suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
 {
     char workload[48];
-    snprintf(workload, sizeof workload, "%ld items, buffer 64", cfg->pc_items);
+    snprintf(workload, sizeof workload, "%ld phần tử, bộ đệm 64", cfg->pc_items);
     for (int s = 0; s < 2 && !stop_requested(res); s++) {
         for (int i = 0; i < cfg->thread_count_n && !stop_requested(res); i++) {
             int t = cfg->thread_counts[i];
@@ -631,7 +631,7 @@ int bench_run(const bench_config_t *cfg, bench_result_t *res)
     bool monitor_was = monitor_is_enabled();
     monitor_set_enabled(false); /* no UI bookkeeping inside timed regions */
     uint64_t t0 = ts_now_ns();
-    LOG_INFO(MOD, "benchmark started: %d run(s) + %d warm-up, %d thread count(s), suites 0x%x",
+    LOG_INFO(MOD, "Bắt đầu đo: %d lần đo + %d lần khởi động, %d cấu hình số luồng, mã nhóm 0x%x",
              cfg->runs, cfg->warmup, cfg->thread_count_n, cfg->suites);
 
     int rc = 0;
@@ -652,7 +652,7 @@ int bench_run(const bench_config_t *cfg, bench_result_t *res)
     if (rc != 0)
         return rc;
     if (res->cancelled)
-        LOG_WARN(MOD, "benchmark cancelled: partial results only");
+        LOG_WARN(MOD, "Đã hủy phép đo, chỉ có kết quả một phần");
 
     if (cfg->write_csv && res->count > 0) {
         if (cfg->csv_path[0] != '\0') {
@@ -666,7 +666,7 @@ int bench_run(const bench_config_t *cfg, bench_result_t *res)
         }
         res->csv_written = bench_write_csv(res, res->csv_path) == 0;
     }
-    LOG_INFO(MOD, "benchmark finished: %d row(s) in %.1f s", res->count,
+    LOG_INFO(MOD, "Đã đo %d dòng kết quả trong %.1f s", res->count,
              (double)res->total_ns / 1e9);
     return 0;
 }
@@ -677,7 +677,7 @@ int bench_write_csv(const bench_result_t *res, const char *path)
     if (fp == NULL) {
         char eb[96];
         ts_strerror(errno, eb, sizeof eb);
-        LOG_ERROR(MOD, "cannot write %s: %s", path, eb);
+        LOG_ERROR(MOD, "Không ghi được %s: %s", path, eb);
         return errno ? errno : EIO;
     }
     fprintf(fp, "suite,variant,threads,workload,runs,mean_ms,min_ms,max_ms,stddev_ms,"
@@ -697,8 +697,25 @@ int bench_write_csv(const bench_result_t *res, const char *path)
     if (fclose(fp) != 0)
         rc = EIO;
     if (rc == 0)
-        LOG_INFO(MOD, "CSV written: %s", path);
+        LOG_INFO(MOD, "Đã ghi CSV: %s", path);
     return rc;
+}
+
+/* CSV identifiers remain stable, while the on-screen table uses Vietnamese. */
+static const char *bench_label(const char *key)
+{
+    static const struct { const char *key, *label; } labels[] = {
+        { "compute", "Tính toán" }, { "sync", "Đồng bộ" }, { "pool", "Nhóm luồng" },
+        { "prodcons", "Tạo/nhận" }, { "single", "Đơn luồng" }, { "atomic", "Nguyên tử" },
+        { "multi-static", "Chia trước" }, { "multi-dynamic", "Cấp việc động" },
+        { "single-plain", "Đơn luồng không khóa" }, { "thread-per-task", "Tạo luồng mỗi lần" },
+        { "thread-pool", "Dùng lại luồng" }, { "Mitem/s", "triệu mục/s" },
+        { "Mops/s", "triệu lượt/s" }, { "task/s", "tác vụ/s" }
+    };
+    for (size_t i = 0; i < TS_ARRAY_LEN(labels); ++i)
+        if (strcmp(key, labels[i].key) == 0)
+            return labels[i].label;
+    return key;
 }
 
 void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_report_t *rep)
@@ -709,20 +726,20 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
         snprintf(one, sizeof one, "%s%d", i ? "," : "", cfg->thread_counts[i]);
         strncat(counts, one, sizeof counts - strlen(counts) - 1);
     }
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "So CPU theo sysconf", "%d", res->cpu_count);
-    report_kv(rep, "So lan chay moi cau hinh", "%d lan do + %d lan khoi dong", cfg->runs, cfg->warmup);
-    report_kv(rep, "Cac so luong thread", "%s", counts);
-    report_kv(rep, "Kich thuoc du lieu", "array %ld, primes <= %ld, counter %ld", cfg->array_size,
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Số CPU theo sysconf", "%d", res->cpu_count);
+    report_kv(rep, "Số lần chạy mỗi cấu hình", "%d lần đo + %d lần khởi động", cfg->runs, cfg->warmup);
+    report_kv(rep, "Các mức số luồng", "%s", counts);
+    report_kv(rep, "Kích thước dữ liệu", "Mảng %ld phần tử, số nguyên tố <= %ld, bộ đếm %ld", cfg->array_size,
               cfg->prime_limit, cfg->counter_ops);
-    report_kv(rep, "", "pool %ld tasks, prod-cons %ld items", cfg->pool_tasks, cfg->pc_items);
-    report_kv(rep, "Tong thoi gian benchmark", "%.2f s", (double)res->total_ns / 1e9);
+    report_kv(rep, "", "Nhóm luồng %ld tác vụ, bên tạo/nhận %ld phần tử", cfg->pool_tasks, cfg->pc_items);
+    report_kv(rep, "Tổng thời gian đo", "%.2f s", (double)res->total_ns / 1e9);
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Benchmark cancelled: the table holds partial results only");
+        report_line(rep, RPT_WARN, "Đã hủy phép đo, bảng chỉ chứa các kết quả đã thu được");
 
-    report_header(rep, "Ket qua (thoi gian trung binh)");
-    report_line(rep, RPT_TABLE_HEAD, "%-8s %-17s %3s %10s %8s %11s %-7s %6s %5s %s", "SUITE",
-                "VARIANT", "THR", "MEAN ms", "SD ms", "THROUGHPUT", "UNIT", "SPEEDUP", "EFF",
+    report_header(rep, "Kết quả (thời gian trung bình)");
+    report_line(rep, RPT_TABLE_HEAD, "%-8s %-17s %3s %10s %8s %11s %-7s %6s %5s %s", "NHÓM",
+                "BIẾN THỂ", "LUỒNG", "TB ms", "ĐLC ms", "THÔNG LƯỢNG", "ĐƠN VỊ", "TĂNG TỐC", "HIỆU SUẤT",
                 "OK");
     int unverified = 0;
     const char *last_suite = "", *last_workload = "";
@@ -736,35 +753,31 @@ void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_repor
         if (strcmp(last_suite, r->suite) != 0 || strcmp(last_workload, r->workload) != 0) {
             if (i > 0)
                 report_line(rep, RPT_TABLE_ROW, "%s", "");
-            report_line(rep, RPT_NOTE, "%s: %s", r->suite, r->workload);
+            report_line(rep, RPT_NOTE, "%s: %s", bench_label(r->suite), r->workload);
         }
         last_suite = r->suite;
         last_workload = r->workload;
         report_line(rep, RPT_TABLE_ROW, "%-8s %-17s %3d %10.3f %8.3f %11.2f %-7s %6s %5s %s",
-                    r->suite, r->variant, r->threads, r->mean_ms, r->stddev_ms, r->throughput,
-                    r->throughput_unit, sp, eff, r->verified ? "yes" : "NO");
+                    bench_label(r->suite), bench_label(r->variant), r->threads, r->mean_ms,
+                    r->stddev_ms, r->throughput, bench_label(r->throughput_unit),
+                    sp, eff, r->verified ? "đạt" : "lỗi");
         if (!r->verified)
             unverified++;
     }
 
-    report_header(rep, "Tu kiem tra");
-    report_check(rep, unverified == 0, "every concurrent result equals the sequential result "
-                                       "(%d mismatch)", unverified);
+    report_header(rep, "Tự kiểm tra");
+    report_check(rep, unverified == 0, "Mọi kết quả đồng thời khớp kết quả tuần tự (%d sai khác)", unverified);
     if (cfg->write_csv) {
         if (res->csv_written)
-            report_check(rep, true, "CSV exported to %s", res->csv_path);
+            report_check(rep, true, "Đã xuất CSV vào %s", res->csv_path);
         else
-            report_check(rep, false, "CSV export failed (%s)",
-                         res->csv_path[0] ? res->csv_path : "no rows");
+            report_check(rep, false, "Xuất CSV thất bại (%s)",
+                         res->csv_path[0] ? res->csv_path : "bảng rỗng");
     }
 
-    report_header(rep, "Cach doc ket qua");
-    report_line(rep, RPT_NOTE, "compute: speedup = single-thread mean / multi-thread mean; "
-                               "efficiency = speedup / threads.");
-    report_line(rep, RPT_NOTE, "sync: speedup is relative to an unsynchronized single-thread "
-                               "loop, so values < 1 show the cost of synchronization.");
-    report_line(rep, RPT_NOTE, "pool: speedup = thread-per-task time / thread-pool time for the "
-                               "same number of threads.");
-    report_line(rep, RPT_NOTE, "Thread counts above the core count (%d) cannot add CPU "
-                               "parallelism; numbers vary with machine load.", res->cpu_count);
+    report_header(rep, "Cách đọc kết quả");
+    report_line(rep, RPT_NOTE, "Tính toán: hệ số tăng tốc bằng thời gian trung bình đơn luồng chia cho đa luồng. Hiệu suất bằng hệ số tăng tốc chia số luồng.");
+    report_line(rep, RPT_NOTE, "Đồng bộ: mốc so sánh là vòng lặp đơn luồng không khóa. Hệ số dưới 1 phản ánh chi phí đồng bộ.");
+    report_line(rep, RPT_NOTE, "Nhóm luồng: chia thời gian tạo luồng riêng cho từng tác vụ cho thời gian dùng nhóm luồng, với cùng số luồng.");
+    report_line(rep, RPT_NOTE, "Khi số luồng vượt số lõi (%d), CPU không thể thực hiện thêm luồng song song. Kết quả còn phụ thuộc tải hệ thống.", res->cpu_count);
 }

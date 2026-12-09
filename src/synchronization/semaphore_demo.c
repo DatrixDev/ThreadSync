@@ -35,19 +35,19 @@ void semdemo_default_config(semdemo_config_t *cfg)
 int semdemo_validate(const semdemo_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->threads < 1 || cfg->threads > TS_MAX_DEMO_THREADS) {
-        snprintf(err, errlen, "threads must be in [1, %d]", TS_MAX_DEMO_THREADS);
+        snprintf(err, errlen, "Số luồng phải từ 1 đến %d", TS_MAX_DEMO_THREADS);
         return EINVAL;
     }
     if (cfg->resources < 1 || cfg->resources > TS_MAX_RESOURCES) {
-        snprintf(err, errlen, "resources must be in [1, %d]", TS_MAX_RESOURCES);
+        snprintf(err, errlen, "Số tài nguyên phải từ 1 đến %d", TS_MAX_RESOURCES);
         return EINVAL;
     }
     if (cfg->rounds < 1 || cfg->rounds > 1000) {
-        snprintf(err, errlen, "rounds must be in [1, 1000]");
+        snprintf(err, errlen, "Số vòng phải từ 1 đến 1000");
         return EINVAL;
     }
     if (cfg->hold_ms < 0 || cfg->hold_ms > 5000 || cfg->think_ms < 0 || cfg->think_ms > 5000) {
-        snprintf(err, errlen, "hold/think time must be in [0, 5000] ms");
+        snprintf(err, errlen, "Thời gian giữ và nghỉ phải từ 0 đến 5000 ms");
         return EINVAL;
     }
     return 0;
@@ -95,7 +95,7 @@ static void publish_view_locked(sem_shared_t *sh)
             if (sh->slot_owner[r] != 0)
                 n = snprintf(text + pos, sizeof text - pos, "R%d:T%02d  ", r, sh->slot_owner[r]);
             else
-                n = snprintf(text + pos, sizeof text - pos, "R%d:free ", r);
+                n = snprintf(text + pos, sizeof text - pos, "R%d:rảnh ", r);
             if (n < 0 || (size_t)n >= sizeof text - pos)
                 break;
             pos += (size_t)n;
@@ -108,9 +108,9 @@ static void publish_gauges(sem_shared_t *sh)
 {
     int active = atomic_load(&sh->active);
     int waiting = atomic_load(&sh->waiting);
-    monitor_set_gauge(0, "Available resources", sh->resources - active, sh->resources);
-    monitor_set_gauge(1, "Active threads", active, sh->resources);
-    monitor_set_gauge(2, "Waiting threads", waiting, sh->threads);
+    monitor_set_gauge(0, "Tài nguyên rảnh", sh->resources - active, sh->resources);
+    monitor_set_gauge(1, "Luồng hoạt động", active, sh->resources);
+    monitor_set_gauge(2, "Luồng đang chờ", waiting, sh->threads);
     int sv = -1;
     if (sem_getvalue(&sh->sem, &sv) == 0)
         monitor_set_gauge(3, "sem_getvalue()", sv < 0 ? 0 : sv, sh->resources);
@@ -120,7 +120,7 @@ static void *sem_worker(void *p)
 {
     sem_worker_t *w = p;
     sem_shared_t *sh = w->sh;
-    logger_set_thread_name("Thread-%02d", w->id);
+    logger_set_thread_name("Luồng-%02d", w->id);
     for (int round = 0; round < sh->rounds; round++) {
         if (ts_cancel_requested())
             break;
@@ -132,7 +132,7 @@ static void *sem_worker(void *p)
             w->contended++;
             int nw = atomic_fetch_add(&sh->waiting, 1) + 1;
             ts_atomic_max_int(&sh->max_waiting, nw);
-            monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "sem_wait(): no free resource");
+            monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "sem_wait(): đã hết tài nguyên rảnh");
             publish_gauges(sh);
             ts_sem_wait(&sh->sem); /* blocks until another thread calls sem_post() */
             atomic_fetch_sub(&sh->waiting, 1);
@@ -162,9 +162,9 @@ static void *sem_worker(void *p)
             atomic_fetch_add(&sh->slot_errors, 1);
 
         w->acquisitions++;
-        monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "using resource R%d", slot);
+        monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "Đang dùng tài nguyên R%d", slot);
         publish_gauges(sh);
-        LOG_DEBUG(MOD, "acquired resource R%d after %.2f ms", slot, ts_ns_to_ms(waited));
+        LOG_DEBUG(MOD, "Nhận R%d sau %.2f ms", slot, ts_ns_to_ms(waited));
         uint64_t b0 = ts_now_ns();
         ts_pause_ms((uint64_t)sh->hold_ms); /* simulated use of the resource */
         atomic_fetch_add(&sh->busy_ns, (long long)(ts_now_ns() - b0));
@@ -180,10 +180,10 @@ static void *sem_worker(void *p)
         monitor_add_ops(w->monitor_id, 1);
         monitor_add_progress(1);
 
-        monitor_set_state(w->monitor_id, TS_THREAD_SLEEPING, "thinking");
+        monitor_set_state(w->monitor_id, TS_THREAD_SLEEPING, "Đang nghỉ");
         ts_pause_ms((uint64_t)sh->think_ms);
     }
-    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "%ld uses", w->acquisitions);
+    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "%ld lượt dùng", w->acquisitions);
     return NULL;
 }
 
@@ -211,7 +211,7 @@ int semdemo_run(const semdemo_config_t *cfg, semdemo_result_t *res)
     /* pshared = 0: the semaphore is shared between threads of this process. */
     if (sem_init(&sh->sem, 0, (unsigned)cfg->resources) != 0) {
         int e = errno;
-        LOG_ERROR(MOD, "sem_init failed: errno %d", e);
+        LOG_ERROR(MOD, "sem_init thất bại: errno %d", e);
         free(sh);
         free(workers);
         free(tids);
@@ -238,8 +238,8 @@ int semdemo_run(const semdemo_config_t *cfg, semdemo_result_t *res)
     atomic_init(&sh->busy_ns, 0);
 
     monitor_set_progress(0, (uint64_t)res->expected_acquisitions);
-    monitor_set_status("%d threads competing for %d resources", cfg->threads, cfg->resources);
-    LOG_INFO(MOD, "%d threads, %d resources, %d rounds each", cfg->threads, cfg->resources,
+    monitor_set_status("%d luồng tranh chấp %d tài nguyên", cfg->threads, cfg->resources);
+    LOG_INFO(MOD, "%d luồng, %d tài nguyên, mỗi luồng %d vòng", cfg->threads, cfg->resources,
              cfg->rounds);
     publish_gauges(sh);
     ts_lock(&sh->slot_lock);
@@ -251,10 +251,10 @@ int semdemo_run(const semdemo_config_t *cfg, semdemo_result_t *res)
     for (int i = 0; i < cfg->threads; i++) {
         workers[i].sh = sh;
         workers[i].id = i + 1;
-        workers[i].monitor_id = monitor_register("sem", "Thread-%02d", i + 1);
+        workers[i].monitor_id = monitor_register("sem", "Luồng-%02d", i + 1);
         rc = pthread_create(&tids[i], NULL, sem_worker, &workers[i]);
         if (rc != 0) {
-            LOG_ERROR(MOD, "pthread_create failed (%d)", rc);
+            LOG_ERROR(MOD, "pthread_create thất bại (%d)", rc);
             break;
         }
         created++;
@@ -286,14 +286,14 @@ int semdemo_run(const semdemo_config_t *cfg, semdemo_result_t *res)
     int final_value = -1;
     sem_getvalue(&sh->sem, &final_value);
     if (final_value != cfg->resources)
-        LOG_WARN(MOD, "semaphore value at the end is %d (expected %d)", final_value,
+        LOG_WARN(MOD, "Giá trị semaphore cuối cùng %d (dự kiến %d)", final_value,
                  cfg->resources);
     if (sem_destroy(&sh->sem) != 0)
-        LOG_ERROR(MOD, "sem_destroy failed: errno %d", errno);
+        LOG_ERROR(MOD, "sem_destroy thất bại: errno %d", errno);
     TS_PT_CHECK(pthread_mutex_destroy(&sh->slot_lock));
-    LOG_INFO(MOD, "max concurrent %d / %d, utilization %.1f %%", res->max_concurrent,
+    LOG_INFO(MOD, "Đồng thời tối đa %d / %d, mức sử dụng %.1f %%", res->max_concurrent,
              cfg->resources, res->utilization * 100.0);
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
     free(sh);
     free(workers);
     free(tids);
@@ -304,7 +304,7 @@ int semdemo_self_test(char *msg, size_t len)
 {
     sem_t s;
     if (sem_init(&s, 0, 2) != 0) {
-        snprintf(msg, len, "sem_init failed (errno %d)", errno);
+        snprintf(msg, len, "sem_init thất bại (errno %d)", errno);
         return errno;
     }
     int failures = 0;
@@ -319,48 +319,45 @@ int semdemo_self_test(char *msg, size_t len)
     if (sem_post(&s) != 0 || sem_post(&s) != 0) failures++;
     if (sem_destroy(&s) != 0) failures++;
     if (failures == 0)
-        snprintf(msg, len, "sem_init/trywait/wait/post/getvalue/destroy OK");
+        snprintf(msg, len, "Các phép thử khởi tạo, chờ, báo hiệu, đọc giá trị và hủy semaphore đều đạt");
     else
-        snprintf(msg, len, "%d semaphore checks failed", failures);
+        snprintf(msg, len, "%d phép kiểm tra semaphore thất bại", failures);
     return failures == 0 ? 0 : EIO;
 }
 
 void semdemo_report(const semdemo_config_t *cfg, const semdemo_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "So thread", "%d", cfg->threads);
-    report_kv(rep, "Resources (sem_init value)", "%d", cfg->resources);
-    report_kv(rep, "Uses per thread", "%d", cfg->rounds);
-    report_kv(rep, "Hold / think time", "%d ms / %d ms", cfg->hold_ms, cfg->think_ms);
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Số luồng", "%d", cfg->threads);
+    report_kv(rep, "Số tài nguyên ban đầu (sem_init)", "%d", cfg->resources);
+    report_kv(rep, "Lượt dùng mỗi luồng", "%d", cfg->rounds);
+    report_kv(rep, "Thời gian giữ / nghỉ", "%d ms / %d ms", cfg->hold_ms, cfg->think_ms);
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled: values are partial");
+        report_line(rep, RPT_WARN, "Đã hủy, chỉ có số liệu một phần");
 
-    report_header(rep, "Ket qua");
-    report_kv(rep, "Acquisitions", "%ld / %ld", res->acquisitions, res->expected_acquisitions);
-    report_kv(rep, "Immediate (sem_trywait ok)", "%ld", res->immediate);
-    report_kv(rep, "Had to wait (sem_wait)", "%ld", res->contended);
-    report_kv(rep, "Maximum concurrent access", "%d (limit %d)", res->max_concurrent,
+    report_header(rep, "Kết quả");
+    report_kv(rep, "Số lượt lấy tài nguyên", "%ld / %ld", res->acquisitions, res->expected_acquisitions);
+    report_kv(rep, "Nhận ngay (sem_trywait thành công)", "%ld", res->immediate);
+    report_kv(rep, "Phải chờ (sem_wait)", "%ld", res->contended);
+    report_kv(rep, "Số lượt truy cập đồng thời cao nhất", "%d (giới hạn %d)", res->max_concurrent,
               cfg->resources);
-    report_kv(rep, "Maximum waiting threads", "%d", res->max_waiting);
+    report_kv(rep, "Số luồng chờ cao nhất", "%d", res->max_waiting);
     double avg = res->acquisitions > 0 ? ts_ns_to_ms(res->wait_ns_total) / res->acquisitions : 0;
-    report_kv(rep, "Average / max wait", "%.2f ms / %.2f ms", avg, ts_ns_to_ms(res->wait_ns_max));
-    report_kv(rep, "Resource utilization", "%.1f %%", res->utilization * 100.0);
+    report_kv(rep, "Thời gian chờ trung bình / lớn nhất", "%.2f ms / %.2f ms", avg, ts_ns_to_ms(res->wait_ns_max));
+    report_kv(rep, "Mức sử dụng tài nguyên", "%.1f %%", res->utilization * 100.0);
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
-    report_kv(rep, "Tong thoi gian", "%s", buf);
+    report_kv(rep, "Tổng thời gian", "%s", buf);
     for (int r = 0; r < cfg->resources; r++)
-        report_kv(rep, r == 0 ? "Uses per resource" : "", "R%d: %ld", r, res->slot_uses[r]);
+        report_kv(rep, r == 0 ? "Lượt dùng theo tài nguyên" : "", "R%d: %ld", r, res->slot_uses[r]);
 
-    report_header(rep, "Tu kiem tra");
-    report_check(rep, res->limit_respected, "never more than %d threads used resources at once",
+    report_header(rep, "Tự kiểm tra");
+    report_check(rep, res->limit_respected, "Tối đa %d luồng cùng dùng tài nguyên",
                  cfg->resources);
-    report_check(rep, res->slot_errors == 0, "a free resource unit always existed after "
-                                             "sem_wait()");
+    report_check(rep, res->slot_errors == 0, "Luôn còn tài nguyên dành cho luồng vừa hoàn tất sem_wait()");
     if (!res->cancelled)
         report_check(rep, res->acquisitions == res->expected_acquisitions,
-                     "every thread completed all its uses");
-    report_line(rep, RPT_NOTE, "Semaphore value = number of free resources; sem_wait() "
-                               "blocks at 0, sem_post() wakes a waiter.");
-    report_line(rep, RPT_NOTE, "A mutex is a lock with an owner; a semaphore is a counter "
-                               "without an owner.");
+                     "Mỗi luồng đã hoàn tất đủ số lượt dùng");
+    report_line(rep, RPT_NOTE, "Giá trị semaphore biểu thị số tài nguyên rảnh. Khi giá trị bằng 0, sem_wait() chờ đến khi có tài nguyên qua sem_post().");
+    report_line(rep, RPT_NOTE, "Mutex có chủ sở hữu. Semaphore đếm số suất khả dụng và không gắn với một chủ sở hữu.");
 }

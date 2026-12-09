@@ -23,14 +23,14 @@ void lock_order_acquire(int rank, const char *name)
 {
     if (t_depth > 0 && rank <= t_ranks[t_depth - 1]) {
         atomic_fetch_add(&g_violations, 1);
-        LOG_ERROR("LockOrder", "violation: acquiring %s (rank %d) while holding rank %d",
+        LOG_ERROR("LockOrder", "Vi phạm: lấy %s (bậc %d) khi đang giữ khóa bậc %d",
                   name != NULL ? name : "?", rank, t_ranks[t_depth - 1]);
     }
     if (t_depth < LOCK_ORDER_MAX_DEPTH) {
         t_ranks[t_depth++] = rank;
     } else {
         atomic_fetch_add(&g_violations, 1);
-        LOG_ERROR("LockOrder", "lock nesting deeper than %d", LOCK_ORDER_MAX_DEPTH);
+        LOG_ERROR("LockOrder", "Số khóa lồng nhau vượt %d", LOCK_ORDER_MAX_DEPTH);
     }
 }
 
@@ -46,7 +46,7 @@ void lock_order_release(int rank)
         }
     }
     atomic_fetch_add(&g_violations, 1);
-    LOG_ERROR("LockOrder", "releasing rank %d that is not held", rank);
+    LOG_ERROR("LockOrder", "Nhả khóa bậc %d chưa được giữ", rank);
 }
 
 long lock_order_violations(void) { return atomic_load(&g_violations); }

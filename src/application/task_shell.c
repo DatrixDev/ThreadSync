@@ -34,23 +34,23 @@ static void emit(tshell_out_fn out, void *ctx, const char *fmt, ...)
 void tshell_help(tshell_out_fn out, void *ctx)
 {
     static const char *const LINES[] = {
-        "Task commands:",
-        "  submit prime <lo> <hi>        count primes in [lo, hi]",
-        "  submit sum <count> [seed]     sum a generated data set",
-        "  submit text \"<text>\"          word/letter statistics of a text",
-        "  submit file <path>            lines/words/bytes of a file (I/O limited)",
-        "  submit checksum <path>        CRC-32 of a file (I/O limited)",
-        "  submit block <bytes> [seed]   generate and hash an independent block",
-        "  batch <n> [type|mixed] [scale] submit n generated tasks (stress test)",
-        "  list [status] [n]             newest tasks first (status: pending, queued,",
-        "                                running, completed, failed, cancelled)",
-        "  show <id>                     full details and result of one task",
-        "  cancel <id> | cancel all      cancel PENDING/QUEUED task(s)",
-        "  stats                         aggregate and per-type statistics",
-        "  workers                       thread pool and worker states",
-        "  wait [timeout_ms]             wait until every accepted task has finished",
-        "  sleep <ms>                    pause (useful in scripts)",
-        "  help | quit",
+        "Lệnh xử lý tác vụ:",
+        "  submit prime <lo> <hi>        đếm số nguyên tố trong [lo, hi]",
+        "  submit sum <count> [seed]     tính tổng dãy số được tạo",
+        "  submit text \"<text>\"          thống kê từ và chữ cái",
+        "  submit file <path>            đếm dòng, từ và byte trong tệp",
+        "  submit checksum <path>        tính CRC-32 của tệp",
+        "  submit block <bytes> [seed]   tạo khối dữ liệu và tính mã băm",
+        "  batch <n> [type|mixed] [scale] gửi đồng thời n tác vụ mẫu",
+        "  list [status] [n]             liệt kê tác vụ mới nhất trước, lọc theo pending, queued,",
+        "                                running, completed, failed hoặc cancelled",
+        "  show <id>                     xem thông tin và kết quả tác vụ",
+        "  cancel <id> | cancel all      hủy tác vụ chưa bắt đầu",
+        "  stats                         xem thống kê chung và theo loại",
+        "  workers                       xem hàng đợi và các luồng xử lý",
+        "  wait [timeout_ms]             chờ mọi tác vụ đã nhận kết thúc",
+        "  sleep <ms>                    tạm dừng theo mili giây",
+        "  help | quit                   xem trợ giúp hoặc thoát",
     };
     for (size_t i = 0; i < TS_ARRAY_LEN(LINES); i++)
         out(ctx, LINES[i]);
@@ -62,7 +62,7 @@ static int parse_u64_arg(const char *text, uint64_t min, uint64_t max, uint64_t 
                          const char *what, tshell_out_fn out, void *ctx)
 {
     if (text == NULL || ts_parse_u64(text, min, max, v) != 0) {
-        emit(out, ctx, "error: %s must be an integer in [%llu, %llu]", what,
+        emit(out, ctx, "Lỗi: %s phải là số nguyên từ %llu đến %llu", what,
              (unsigned long long)min, (unsigned long long)max);
         return -1;
     }
@@ -76,11 +76,11 @@ static tshell_status_t do_submit_params(taskmgr_t *tm, const ts_task_params_t *p
     uint64_t id = 0;
     int rc = taskmgr_submit(tm, p, &id, err, sizeof err);
     if (rc != 0) {
-        emit(out, ctx, "error: %s", err);
+        emit(out, ctx, "Lỗi: %s", err);
         return TSHELL_ERROR;
     }
     if (!quiet)
-        emit(out, ctx, "task #%llu submitted (%s)", (unsigned long long)id,
+        emit(out, ctx, "Đã gửi tác vụ #%llu (%s)", (unsigned long long)id,
              taskmgr_type_name(p->type));
     return TSHELL_OK;
 }
@@ -91,17 +91,17 @@ static tshell_status_t cmd_submit(taskmgr_t *tm, int argc, char **argv, tshell_o
     ts_task_params_t p;
     memset(&p, 0, sizeof p);
     if (argc < 3) {
-        emit(out, ctx, "usage: submit <prime|sum|text|file|checksum|block> <args...>");
+        emit(out, ctx, "Cú pháp: submit <prime|sum|text|file|checksum|block> <đối số...>");
         return TSHELL_ERROR;
     }
     if (!taskmgr_parse_type(argv[1], &p.type)) {
-        emit(out, ctx, "error: unknown task type '%s'", argv[1]);
+        emit(out, ctx, "Loại tác vụ không hợp lệ '%s'", argv[1]);
         return TSHELL_ERROR;
     }
     switch (p.type) {
     case TASK_PRIME:
         if (argc != 4) {
-            emit(out, ctx, "usage: submit prime <lo> <hi>");
+            emit(out, ctx, "Cú pháp: submit prime <lo> <hi>");
             return TSHELL_ERROR;
         }
         if (parse_u64_arg(argv[2], 0, 10000000000ULL, &p.a, "lo", out, ctx) != 0 ||
@@ -111,7 +111,7 @@ static tshell_status_t cmd_submit(taskmgr_t *tm, int argc, char **argv, tshell_o
     case TASK_SUM:
     case TASK_BLOCK:
         if (argc > 4) {
-            emit(out, ctx, "usage: submit %s <%s> [seed]", argv[1],
+            emit(out, ctx, "Cú pháp: submit %s <%s> [seed]", argv[1],
                  p.type == TASK_SUM ? "count" : "bytes");
             return TSHELL_ERROR;
         }
@@ -125,12 +125,12 @@ static tshell_status_t cmd_submit(taskmgr_t *tm, int argc, char **argv, tshell_o
         break;
     default: /* text / file / checksum: the rest of the line is one argument */
         if (argc != 3) {
-            emit(out, ctx, "usage: submit %s %s (use quotes for spaces)", argv[1],
+            emit(out, ctx, "Cú pháp: submit %s %s (đặt trong ngoặc kép nếu có khoảng trắng)", argv[1],
                  p.type == TASK_TEXT ? "\"<text>\"" : "<path>");
             return TSHELL_ERROR;
         }
         if (strlen(argv[2]) >= sizeof p.text) {
-            emit(out, ctx, "error: argument longer than %zu characters", sizeof p.text - 1);
+            emit(out, ctx, "Đối số dài quá %zu ký tự", sizeof p.text - 1);
             return TSHELL_ERROR;
         }
         ts_strlcpy(p.text, argv[2], sizeof p.text);
@@ -142,10 +142,10 @@ static tshell_status_t cmd_submit(taskmgr_t *tm, int argc, char **argv, tshell_o
 static void batch_params(ts_task_type_t type, int i, uint64_t scale, ts_task_params_t *p)
 {
     static const char *const TEXTS[] = {
-        "Threads share the address space of their process.",
-        "A mutex protects a critical section; a condition variable waits for a predicate.",
-        "Readers share a rwlock, writers need exclusive access.",
-        "Deadlock needs mutual exclusion, hold and wait, no preemption and circular wait.",
+        "Các luồng cùng tiến trình chia sẻ không gian địa chỉ.",
+        "Mutex bảo vệ vùng tới hạn. Biến điều kiện giúp luồng chờ một điều kiện.",
+        "Các luồng có thể đọc đồng thời. Luồng ghi cần truy cập độc quyền.",
+        "Bế tắc cần đủ bốn điều kiện Coffman.",
     };
     memset(p, 0, sizeof *p);
     p->type = type;
@@ -178,18 +178,18 @@ static tshell_status_t cmd_batch(taskmgr_t *tm, int argc, char **argv, tshell_ou
     bool mixed = true;
     ts_task_type_t type = TASK_PRIME;
     if (argc < 2 || argc > 4 || ts_parse_long(argv[1], 1, 100000, &n) != 0) {
-        emit(out, ctx, "usage: batch <n 1..100000> [type|mixed] [scale 1..20]");
+        emit(out, ctx, "Cú pháp: batch <n 1..100000> [loại|mixed] [hệ số 1..20]");
         return TSHELL_ERROR;
     }
     if (argc >= 3 && !ts_str_ieq(argv[2], "mixed")) {
         if (!taskmgr_parse_type(argv[2], &type)) {
-            emit(out, ctx, "error: unknown task type '%s'", argv[2]);
+            emit(out, ctx, "Loại tác vụ không hợp lệ '%s'", argv[2]);
             return TSHELL_ERROR;
         }
         mixed = false;
     }
     if (argc == 4 && ts_parse_long(argv[3], 1, 20, &scale) != 0) {
-        emit(out, ctx, "error: scale must be in [1, 20]");
+        emit(out, ctx, "Hệ số phải từ 1 đến 20");
         return TSHELL_ERROR;
     }
     static const ts_task_type_t MIX[] = { TASK_PRIME, TASK_SUM, TASK_BLOCK, TASK_TEXT,
@@ -203,7 +203,7 @@ static tshell_status_t cmd_batch(taskmgr_t *tm, int argc, char **argv, tshell_ou
             break;
         ok++;
     }
-    emit(out, ctx, "%ld of %ld task(s) submitted", ok, n);
+    emit(out, ctx, "Đã gửi %ld trong %ld tác vụ", ok, n);
     return ok == n ? TSHELL_OK : TSHELL_ERROR;
 }
 
@@ -222,18 +222,18 @@ static tshell_status_t cmd_list(taskmgr_t *tm, int argc, char **argv, tshell_out
         else if (ts_parse_long(argv[i], 1, 1000, &v) == 0)
             limit = v;
         else {
-            emit(out, ctx, "usage: list [status] [n 1..1000]");
+            emit(out, ctx, "Cú pháp: list [trạng thái] [n 1..1000]");
             return TSHELL_ERROR;
         }
     }
     ts_task_record_t *recs = calloc((size_t)limit, sizeof *recs);
     if (recs == NULL) {
-        emit(out, ctx, "error: out of memory");
+        emit(out, ctx, "Không đủ bộ nhớ");
         return TSHELL_ERROR;
     }
     size_t n = taskmgr_list(tm, recs, (size_t)limit, 0, true, filter);
-    emit(out, ctx, "%-6s %-9s %-10s %-6s %-10s %-10s %s", "ID", "TYPE", "STATUS", "WORKER",
-         "WAIT", "EXEC", "RESULT / ERROR");
+    emit(out, ctx, "%-6s %-9s %-10s %-6s %-10s %-10s %s", "ID", "LOẠI", "TRẠNG THÁI", "LUỒNG",
+         "CHỜ", "XỬ LÝ", "KẾT QUẢ / LỖI");
     for (size_t i = 0; i < n; i++) {
         const ts_task_record_t *r = &recs[i];
         char wait[24] = "-", exec[24] = "-", worker[16] = "-";
@@ -248,7 +248,7 @@ static tshell_status_t cmd_list(taskmgr_t *tm, int argc, char **argv, tshell_out
              r->error[0] != '\0' ? r->error : r->result_text);
     }
     if (n == 0)
-        emit(out, ctx, "(no task%s)", filter >= 0 ? " with that status" : "");
+        emit(out, ctx, "(không có tác vụ%s)", filter >= 0 ? " có trạng thái này" : "");
     free(recs);
     return TSHELL_OK;
 }
@@ -258,15 +258,15 @@ static void describe_params(const ts_task_record_t *r, char *buf, size_t len)
     const ts_task_params_t *p = &r->params;
     switch (p->type) {
     case TASK_PRIME:
-        snprintf(buf, len, "range [%llu, %llu]", (unsigned long long)p->a,
+        snprintf(buf, len, "miền [%llu, %llu]", (unsigned long long)p->a,
                  (unsigned long long)p->b);
         break;
     case TASK_SUM:
-        snprintf(buf, len, "count %llu, seed %llu", (unsigned long long)p->a,
+        snprintf(buf, len, "%llu phần tử, hạt giống %llu", (unsigned long long)p->a,
                  (unsigned long long)p->b);
         break;
     case TASK_BLOCK:
-        snprintf(buf, len, "%llu bytes, seed %llu", (unsigned long long)p->a,
+        snprintf(buf, len, "%llu byte, hạt giống %llu", (unsigned long long)p->a,
                  (unsigned long long)p->b);
         break;
     default:
@@ -281,33 +281,33 @@ static tshell_status_t cmd_show(taskmgr_t *tm, int argc, char **argv, tshell_out
     uint64_t id;
     ts_task_record_t r;
     if (argc != 2 || ts_parse_u64(argv[1], 1, UINT64_MAX, &id) != 0) {
-        emit(out, ctx, "usage: show <id>");
+        emit(out, ctx, "Cú pháp: show <id>");
         return TSHELL_ERROR;
     }
     if (taskmgr_get(tm, id, &r) != 0) {
-        emit(out, ctx, "error: no task #%llu", (unsigned long long)id);
+        emit(out, ctx, "Không có tác vụ #%llu", (unsigned long long)id);
         return TSHELL_ERROR;
     }
     char params[128], buf[24];
     describe_params(&r, params, sizeof params);
-    emit(out, ctx, "Task #%llu", (unsigned long long)r.id);
-    emit(out, ctx, "  type       : %s", taskmgr_type_name(r.type));
-    emit(out, ctx, "  parameters : %s", params);
-    emit(out, ctx, "  status     : %s", taskmgr_status_name(r.status));
+    emit(out, ctx, "Tác vụ #%llu", (unsigned long long)r.id);
+    emit(out, ctx, "  Loại: %s", taskmgr_type_name(r.type));
+    emit(out, ctx, "  Tham số: %s", params);
+    emit(out, ctx, "  Trạng thái: %s", taskmgr_status_name(r.status));
     if (r.worker_id > 0)
-        emit(out, ctx, "  worker     : Worker-%02d", r.worker_id);
+        emit(out, ctx, "  Luồng xử lý: %02d", r.worker_id);
     if (r.start_ns != 0) {
         ts_format_duration(r.wait_ns, buf, sizeof buf);
-        emit(out, ctx, "  queue wait : %s (submit -> start)", buf);
+        emit(out, ctx, "  Chờ từ khi gửi đến khi chạy: %s", buf);
     }
     if (r.status == TASK_COMPLETED || r.status == TASK_FAILED) {
         ts_format_duration(r.exec_ns, buf, sizeof buf);
-        emit(out, ctx, "  execution  : %s", buf);
+        emit(out, ctx, "  Thời gian xử lý: %s", buf);
     }
     if (r.result_text[0] != '\0')
-        emit(out, ctx, "  result     : %s", r.result_text);
+        emit(out, ctx, "  Kết quả: %s", r.result_text);
     if (r.error[0] != '\0')
-        emit(out, ctx, "  error      : %s", r.error);
+        emit(out, ctx, "  Lỗi: %s", r.error);
     return TSHELL_OK;
 }
 
@@ -316,7 +316,7 @@ static tshell_status_t cmd_cancel(taskmgr_t *tm, int argc, char **argv, tshell_o
 {
     uint64_t id;
     if (argc != 2) {
-        emit(out, ctx, "usage: cancel <id> | cancel all");
+        emit(out, ctx, "Cú pháp: cancel <id> | cancel all");
         return TSHELL_ERROR;
     }
     if (ts_str_ieq(argv[1], "all")) {
@@ -336,24 +336,23 @@ static tshell_status_t cmd_cancel(taskmgr_t *tm, int argc, char **argv, tshell_o
                     break;
             }
         }
-        emit(out, ctx, "%zu task(s) cancelled (running tasks always finish)", cancelled);
+        emit(out, ctx, "Đã hủy %zu tác vụ. Tác vụ đang chạy sẽ tiếp tục đến khi xong.", cancelled);
         return TSHELL_OK;
     }
     if (ts_parse_u64(argv[1], 1, UINT64_MAX, &id) != 0) {
-        emit(out, ctx, "usage: cancel <id> | cancel all");
+        emit(out, ctx, "Cú pháp: cancel <id> | cancel all");
         return TSHELL_ERROR;
     }
     int rc = taskmgr_cancel(tm, id);
     if (rc == ENOENT) {
-        emit(out, ctx, "error: no task #%llu", (unsigned long long)id);
+        emit(out, ctx, "Không có tác vụ #%llu", (unsigned long long)id);
         return TSHELL_ERROR;
     }
     if (rc == EBUSY) {
-        emit(out, ctx, "error: task #%llu already started or finished; only PENDING/QUEUED "
-                       "tasks can be cancelled safely", (unsigned long long)id);
+        emit(out, ctx, "Tác vụ #%llu đã chạy hoặc kết thúc. Chỉ hủy được tác vụ đang chờ.", (unsigned long long)id);
         return TSHELL_ERROR;
     }
-    emit(out, ctx, "task #%llu cancelled", (unsigned long long)id);
+    emit(out, ctx, "Đã hủy tác vụ #%llu", (unsigned long long)id);
     return TSHELL_OK;
 }
 
@@ -363,20 +362,20 @@ static tshell_status_t cmd_stats(taskmgr_t *tm, tshell_out_fn out, void *ctx)
     char up[24];
     taskmgr_get_stats(tm, &st);
     ts_format_duration(st.uptime_ns, up, sizeof up);
-    emit(out, ctx, "System: %s, %d workers, I/O limit %d (in use %d, max seen %d), uptime %s",
-         st.accepting ? "accepting" : "draining", st.workers, st.io_limit, st.io_active,
+    emit(out, ctx, "Hệ thống %s, %d luồng, giới hạn I/O %d (đang dùng %d, cao nhất %d), thời gian hoạt động %s",
+         st.accepting ? "đang nhận tác vụ" : "đang hoàn tất tác vụ", st.workers, st.io_limit, st.io_active,
          st.io_max_observed, up);
-    emit(out, ctx, "Tasks : submitted %llu | pending %llu | queued %llu | running %llu",
+    emit(out, ctx, "Tác vụ: đã gửi %llu | chờ điều phối %llu | trong hàng %llu | đang chạy %llu",
          (unsigned long long)st.submitted, (unsigned long long)st.pending,
          (unsigned long long)st.queued, (unsigned long long)st.running);
-    emit(out, ctx, "        completed %llu | failed %llu | cancelled %llu",
+    emit(out, ctx, "        hoàn tất %llu | thất bại %llu | đã hủy %llu",
          (unsigned long long)st.completed, (unsigned long long)st.failed,
          (unsigned long long)st.cancelled);
-    emit(out, ctx, "Timing: avg wait %.3f ms | avg exec %.3f ms | throughput %.2f tasks/s",
+    emit(out, ctx, "Chờ trung bình %.3f ms | xử lý trung bình %.3f ms | thông lượng %.2f tác vụ/s",
          st.avg_wait_ms, st.avg_exec_ms, st.throughput);
-    emit(out, ctx, "Lock-order violations detected: %ld", st.lock_order_violations);
-    emit(out, ctx, "%-9s %9s %9s %7s %9s %11s %11s %11s", "TYPE", "SUBMITTED", "COMPLETED",
-         "FAILED", "CANCELLED", "AVG EXEC", "MIN EXEC", "MAX EXEC");
+    emit(out, ctx, "Số lần vi phạm thứ tự khóa: %ld", st.lock_order_violations);
+    emit(out, ctx, "%-9s %9s %9s %7s %9s %11s %11s %11s", "LOẠI", "ĐÃ GỬI", "HOÀN TẤT",
+         "THẤT BẠI", "ĐÃ HỦY", "XỬ LÝ TB", "NHỎ NHẤT", "LỚN NHẤT");
     for (int t = 0; t < TASK_TYPE_COUNT; t++) {
         const taskmgr_type_stats_t *s = &st.per_type[t];
         if (s->submitted == 0)
@@ -396,8 +395,7 @@ static tshell_status_t cmd_workers(taskmgr_t *tm, tshell_out_fn out, void *ctx)
 {
     ts_pool_snapshot_t snap;
     taskmgr_pool_snapshot(tm, &snap);
-    emit(out, ctx, "Pool: %d workers, %d busy | queue %zu/%zu (high-water %zu) | "
-                   "dispatcher blocked %llu time(s) on a full queue",
+    emit(out, ctx, "Nhóm %d luồng, %d bận | hàng đợi %zu/%zu (cao nhất %zu) | bên điều phối chờ %llu lần do hàng đầy",
          snap.workers, snap.busy, snap.queue.count, snap.queue.capacity, snap.queue.high_water,
          (unsigned long long)snap.queue.producer_waits);
     for (int i = 0; i < snap.workers; i++) {
@@ -405,9 +403,9 @@ static tshell_status_t cmd_workers(taskmgr_t *tm, tshell_out_fn out, void *ctx)
         char busy[24], cur[24] = "";
         ts_format_duration(w->busy_ns, busy, sizeof busy);
         if (w->state == POOL_WORKER_BUSY)
-            snprintf(cur, sizeof cur, "task #%llu", (unsigned long long)w->current_tag);
+            snprintf(cur, sizeof cur, "Tác vụ #%llu", (unsigned long long)w->current_tag);
         double util = snap.uptime_ns ? 100.0 * (double)w->busy_ns / (double)snap.uptime_ns : 0;
-        emit(out, ctx, "  Worker-%02d %-8s done %-6llu failed %-4llu busy %-10s (%5.1f%%) %s",
+        emit(out, ctx, "  Luồng-%02d %-8s xong %-6llu lỗi %-4llu bận %-10s (%5.1f%%) %s",
              i + 1, pool_worker_state_name(w->state), (unsigned long long)w->tasks_done,
              (unsigned long long)w->tasks_failed, busy, util, cur);
     }
@@ -419,21 +417,21 @@ static tshell_status_t cmd_wait(taskmgr_t *tm, int argc, char **argv, tshell_out
 {
     long timeout = -1;
     if (argc > 2 || (argc == 2 && ts_parse_long(argv[1], 0, 3600000, &timeout) != 0)) {
-        emit(out, ctx, "usage: wait [timeout_ms 0..3600000]");
+        emit(out, ctx, "Cú pháp: wait [timeout_ms 0..3600000]");
         return TSHELL_ERROR;
     }
     uint64_t t0 = ts_now_ns();
     int rc = taskmgr_wait_all(tm, timeout);
     double ms = ts_ns_to_ms(ts_now_ns() - t0);
     if (rc == ETIMEDOUT) {
-        emit(out, ctx, "timeout after %.0f ms: tasks are still running", ms);
+        emit(out, ctx, "Hết hạn sau %.0f ms, vẫn còn tác vụ đang chạy", ms);
         return TSHELL_ERROR;
     }
     if (rc == EINTR) {
-        emit(out, ctx, "wait interrupted after %.0f ms", ms);
+        emit(out, ctx, "Ngừng chờ sau %.0f ms", ms);
         return TSHELL_ERROR;
     }
-    emit(out, ctx, "all accepted tasks finished (waited %.1f ms)", ms);
+    emit(out, ctx, "Tất cả tác vụ đã xong (chờ %.1f ms)", ms);
     return TSHELL_OK;
 }
 
@@ -442,7 +440,7 @@ tshell_status_t tshell_execute(taskmgr_t *tm, const char *line, tshell_out_fn ou
     char buf[LINE_LEN + 64];
     char *argv[MAX_ARGS];
     if (strlen(line) >= sizeof buf) {
-        emit(out, ctx, "error: command line too long");
+        emit(out, ctx, "Dòng lệnh quá dài");
         return TSHELL_ERROR;
     }
     ts_strlcpy(buf, line, sizeof buf);
@@ -451,7 +449,7 @@ tshell_status_t tshell_execute(taskmgr_t *tm, const char *line, tshell_out_fn ou
         return TSHELL_OK;
     int argc = ts_split_args(trimmed, argv, MAX_ARGS);
     if (argc < 0) {
-        emit(out, ctx, "error: too many arguments or unterminated quote");
+        emit(out, ctx, "Quá nhiều đối số hoặc thiếu dấu ngoặc kép");
         return TSHELL_ERROR;
     }
     if (argc == 0)
@@ -482,13 +480,13 @@ tshell_status_t tshell_execute(taskmgr_t *tm, const char *line, tshell_out_fn ou
     if (ts_str_ieq(cmd, "sleep")) {
         long ms;
         if (argc != 2 || ts_parse_long(argv[1], 0, 60000, &ms) != 0) {
-            emit(out, ctx, "usage: sleep <ms 0..60000>");
+            emit(out, ctx, "Cú pháp: sleep <ms 0..60000>");
             return TSHELL_ERROR;
         }
         ts_pause_ms(ms);
         return TSHELL_OK;
     }
-    emit(out, ctx, "unknown command '%s' (type 'help')", cmd);
+    emit(out, ctx, "Lệnh '%s' không hợp lệ (gõ 'help' để xem trợ giúp)", cmd);
     return TSHELL_ERROR;
 }
 
@@ -504,10 +502,10 @@ static void stdout_out(void *ctx, const char *line)
 int tshell_interactive(taskmgr_t *tm)
 {
     char line[LINE_LEN];
-    printf("Concurrent Task Processing System - type 'help' for commands, 'quit' to leave.\n");
+    printf("Hệ thống xử lý tác vụ đồng thời. Gõ 'help' để xem lệnh hoặc 'quit' để thoát.\n");
     for (;;) {
         if (runtime_interrupted()) {
-            printf("\ninterrupted\n");
+            printf("\nĐã ngắt\n");
             break;
         }
         printf("tasks> ");
@@ -524,7 +522,7 @@ int tshell_interactive(taskmgr_t *tm)
             int c;
             while ((c = getchar()) != '\n' && c != EOF) {
             }
-            printf("error: line too long (max %d characters)\n", LINE_LEN - 2);
+            printf("Dòng quá dài (tối đa %d ký tự)\n", LINE_LEN - 2);
             continue;
         }
         if (tshell_execute(tm, line, stdout_out, NULL) == TSHELL_QUIT)
@@ -541,21 +539,21 @@ int tshell_run_script(taskmgr_t *tm, const char *path, tshell_out_fn out, void *
     if (fp == NULL) {
         char eb[96];
         ts_strerror(errno, eb, sizeof eb);
-        emit(out, ctx, "error: cannot open script '%s': %s", path, eb);
+        emit(out, ctx, "Không thể mở tệp lệnh '%s': %s", path, eb);
         return -1;
     }
-    LOG_INFO(MOD, "running task script %s", path);
+    LOG_INFO(MOD, "Đang chạy tệp lệnh %s", path);
     while (fgets(line, sizeof line, fp) != NULL) {
         lineno++;
         if (runtime_interrupted() || ts_cancel_requested()) {
-            emit(out, ctx, "script interrupted at line %d", lineno);
+            emit(out, ctx, "Đã ngắt tệp lệnh tại dòng %d", lineno);
             break;
         }
         if (strchr(line, '\n') == NULL && !feof(fp)) {
             int c;
             while ((c = fgetc(fp)) != '\n' && c != EOF) {
             }
-            emit(out, ctx, "error: script line %d is too long", lineno);
+            emit(out, ctx, "Dòng %d trong tệp lệnh quá dài", lineno);
             errors++;
             continue;
         }
@@ -568,11 +566,11 @@ int tshell_run_script(taskmgr_t *tm, const char *path, tshell_out_fn out, void *
             break;
         if (st == TSHELL_ERROR) {
             errors++;
-            LOG_WARN(MOD, "script %s line %d failed: %s", path, lineno, cmd);
+            LOG_WARN(MOD, "Tệp lệnh %s, lỗi tại dòng %d: %s", path, lineno, cmd);
         }
     }
     if (ferror(fp)) {
-        emit(out, ctx, "error reading script at line %d", lineno);
+        emit(out, ctx, "Lỗi đọc tệp lệnh tại dòng %d", lineno);
         errors++;
     }
     fclose(fp);

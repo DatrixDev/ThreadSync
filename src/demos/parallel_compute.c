@@ -31,7 +31,7 @@ struct pcomp_data {
     uint8_t         *blocks;       /* PCOMP_BLOCKS input (units*block_bytes) */
 };
 
-static const char *const WORKLOAD_NAMES[] = { "array-sum", "prime-count", "block-checksum" };
+static const char *const WORKLOAD_NAMES[] = { "Tổng mảng", "Đếm nguyên tố", "Mã kiểm khối" };
 
 const char *pcomp_workload_name(pcomp_workload_t workload)
 {
@@ -147,7 +147,7 @@ static void *pcomp_worker(void *p)
     uint64_t total = w->data->units;
     monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "%s %s",
                       pcomp_workload_name(w->data->workload),
-                      w->schedule == PCOMP_STATIC ? "static chunk" : "dynamic chunks");
+                      w->schedule == PCOMP_STATIC ? "khối tĩnh" : "các khối cấp phát động");
     if (w->schedule == PCOMP_STATIC) {
         uint64_t begin = total * (uint64_t)w->index / (uint64_t)w->threads;
         uint64_t end = total * (uint64_t)(w->index + 1) / (uint64_t)w->threads;
@@ -165,7 +165,7 @@ static void *pcomp_worker(void *p)
     }
     w->elapsed_ns = ts_now_ns() - t0;
     monitor_add_ops(w->monitor_id, w->items);
-    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "%llu units in %.2f ms",
+    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "%llu đơn vị trong %.2f ms",
                       (unsigned long long)w->items, ts_ns_to_ms(w->elapsed_ns));
     return NULL;
 }
@@ -215,7 +215,7 @@ int pcomp_execute(const pcomp_data_t *data, int threads, pcomp_schedule_t schedu
         TS_PT_CHECK(pthread_join(tids[i], NULL));
     uint64_t elapsed = ts_now_ns() - t0;
     if (rc != 0) {
-        LOG_ERROR(MOD, "pthread_create failed after %d threads (error %d)", created, rc);
+        LOG_ERROR(MOD, "pthread_create thất bại sau %d luồng (lỗi %d)", created, rc);
         return rc; /* the result would be incomplete: report the error */
     }
 
@@ -245,28 +245,28 @@ void pcomp_default_config(pcomp_config_t *cfg)
 int pcomp_validate(const pcomp_config_t *cfg, char *err, size_t errlen)
 {
     if ((int)cfg->workload < 0 || cfg->workload >= PCOMP_WORKLOAD_COUNT) {
-        snprintf(err, errlen, "unknown workload");
+        snprintf(err, errlen, "Loại công việc không hợp lệ");
         return EINVAL;
     }
     if (cfg->threads < 1 || cfg->threads > TS_MAX_DEMO_THREADS) {
-        snprintf(err, errlen, "threads must be in [1, %d]", TS_MAX_DEMO_THREADS);
+        snprintf(err, errlen, "Số luồng phải từ 1 đến %d", TS_MAX_DEMO_THREADS);
         return EINVAL;
     }
     if (cfg->runs < 1 || cfg->runs > 50) {
-        snprintf(err, errlen, "runs must be in [1, 50]");
+        snprintf(err, errlen, "Số lần đo phải từ 1 đến 50");
         return EINVAL;
     }
     if (cfg->size < 1000 || cfg->size > 50000000L) {
-        snprintf(err, errlen, "size must be in [1000, 50000000]");
+        snprintf(err, errlen, "Kích thước phải từ 1000 đến 50000000");
         return EINVAL;
     }
     if (cfg->workload == PCOMP_BLOCKS) {
         if (cfg->block_kb < 1 || cfg->block_kb > 1024) {
-            snprintf(err, errlen, "block size must be in [1, 1024] KB");
+            snprintf(err, errlen, "Khối phải từ 1 đến 1024 KB");
             return EINVAL;
         }
         if ((uint64_t)cfg->size * (uint64_t)cfg->block_kb > 256ULL * 1024ULL) {
-            snprintf(err, errlen, "blocks * block_kb must not exceed 256 MB");
+            snprintf(err, errlen, "Tổng kích thước các khối phải trong giới hạn 256 MB");
             return EINVAL;
         }
     }
@@ -285,12 +285,12 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
     res->threads = cfg->threads;
     res->runs = cfg->runs;
 
-    monitor_set_status("preparing input data (not timed)");
+    monitor_set_status("Đang chuẩn bị dữ liệu đầu vào (ngoài thời gian đo)");
     uint64_t p0 = ts_now_ns();
     pcomp_data_t *data = NULL;
     int rc = pcomp_prepare(cfg->workload, cfg->size, cfg->block_kb, &data);
     if (rc != 0) {
-        LOG_ERROR(MOD, "cannot prepare input data (error %d)", rc);
+        LOG_ERROR(MOD, "Không thể chuẩn bị dữ liệu (lỗi %d)", rc);
         return rc;
     }
     res->prepare_ms = ts_ns_to_ms(ts_now_ns() - p0);
@@ -298,17 +298,17 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
 
     int ids[TS_MAX_DEMO_THREADS];
     for (int i = 0; i < cfg->threads; i++)
-        ids[i] = monitor_register("compute", "Compute-%02d", i + 1);
+        ids[i] = monitor_register("Tính", "Tính-%02d", i + 1);
 
     monitor_set_progress(0, (uint64_t)cfg->runs * 2);
     double s_sum = 0, m_sum = 0;
     res->single_min_ms = res->multi_min_ms = 1e300;
     res->match = true;
-    LOG_INFO(MOD, "%s, %llu units, %d threads, %d runs", pcomp_workload_name(cfg->workload),
+    LOG_INFO(MOD, "%s, %llu đơn vị, %d luồng, %d lần đo", pcomp_workload_name(cfg->workload),
              (unsigned long long)res->work_units, cfg->threads, cfg->runs);
 
     for (int r = 0; r < cfg->runs && !ts_cancel_requested(); r++) {
-        monitor_set_status("single-thread run %d/%d", r + 1, cfg->runs);
+        monitor_set_status("Đơn luồng, lần %d/%d", r + 1, cfg->runs);
         uint64_t value = 0, ns = 0;
         rc = pcomp_execute(data, 0, cfg->schedule, &value, &ns, NULL, NULL);
         if (rc != 0)
@@ -322,12 +322,12 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
         else if (value != res->single_value)
             res->match = false;
         monitor_add_progress(1);
-        LOG_INFO(MOD, "single-thread run %d: %.3f ms (result %llu)", r + 1, ms,
+        LOG_INFO(MOD, "Đơn luồng lần %d: %.3f ms (kết quả %llu)", r + 1, ms,
                  (unsigned long long)value);
     }
     int done_multi = 0;
     for (int r = 0; r < cfg->runs && rc == 0 && !ts_cancel_requested(); r++) {
-        monitor_set_status("multi-thread run %d/%d (%d threads)", r + 1, cfg->runs, cfg->threads);
+        monitor_set_status("Đa luồng, lần %d/%d (%d luồng)", r + 1, cfg->runs, cfg->threads);
         uint64_t value = 0, ns = 0;
         rc = pcomp_execute(data, cfg->threads, cfg->schedule, &value, &ns, res->per_thread, ids);
         if (rc != 0)
@@ -342,7 +342,7 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
         if (value != res->single_value)
             res->match = false;
         monitor_add_progress(1);
-        LOG_INFO(MOD, "multi-thread run %d: %.3f ms (result %llu)", r + 1, ms,
+        LOG_INFO(MOD, "Đa luồng lần %d: %.3f ms (kết quả %llu)", r + 1, ms,
                  (unsigned long long)value);
     }
     pcomp_free(data);
@@ -355,54 +355,51 @@ int pcomp_run(const pcomp_config_t *cfg, pcomp_result_t *res)
         res->speedup = res->multi_mean_ms > 0 ? res->single_mean_ms / res->multi_mean_ms : 0;
         res->efficiency = res->speedup / cfg->threads;
     }
-    monitor_set_status("finished: speedup %.2fx", res->speedup);
+    monitor_set_status("Hoàn tất, hệ số tăng tốc %.2fx", res->speedup);
     return 0;
 }
 
 void pcomp_report(const pcomp_config_t *cfg, const pcomp_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "Cong viec", "%s", pcomp_workload_name(cfg->workload));
-    report_kv(rep, "Don vi cong viec", "%llu", (unsigned long long)res->work_units);
-    report_kv(rep, "So thread da luong", "%d", cfg->threads);
-    report_kv(rep, "Cach phan chia", "%s", cfg->schedule == PCOMP_STATIC ? "static" : "dynamic");
-    report_kv(rep, "So lan do moi che do", "%d", cfg->runs);
-    report_kv(rep, "CPU dang hoat dong", "%d", ts_cpu_count());
-    report_kv(rep, "Thoi gian chuan bi du lieu", "%.2f ms", res->prepare_ms);
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Công việc", "%s", pcomp_workload_name(cfg->workload));
+    report_kv(rep, "Đơn vị công việc", "%llu", (unsigned long long)res->work_units);
+    report_kv(rep, "Số luồng khi chạy đa luồng", "%d", cfg->threads);
+    report_kv(rep, "Cách chia việc", "%s", cfg->schedule == PCOMP_STATIC ? "Chia trước" : "Cấp việc động");
+    report_kv(rep, "Số lần đo mỗi chế độ", "%d", cfg->runs);
+    report_kv(rep, "CPU đang hoạt động", "%d", ts_cpu_count());
+    report_kv(rep, "Thời gian chuẩn bị dữ liệu", "%.2f ms", res->prepare_ms);
 
     if (res->cancelled) {
-        report_line(rep, RPT_WARN, "Run cancelled: results are incomplete");
+        report_line(rep, RPT_WARN, "Đã hủy, kết quả chưa đầy đủ");
         return;
     }
-    report_header(rep, "Ket qua");
-    report_kv(rep, "Ket qua don luong", "%llu", (unsigned long long)res->single_value);
-    report_kv(rep, "Ket qua da luong", "%llu", (unsigned long long)res->multi_value);
-    report_check(rep, res->match, "single-thread and multi-thread results are identical");
+    report_header(rep, "Kết quả");
+    report_kv(rep, "Kết quả đơn luồng", "%llu", (unsigned long long)res->single_value);
+    report_kv(rep, "Kết quả đa luồng", "%llu", (unsigned long long)res->multi_value);
+    report_check(rep, res->match, "Kết quả đơn luồng và đa luồng bằng nhau");
 
-    report_header(rep, "Thoi gian (CLOCK_MONOTONIC)");
-    report_line(rep, RPT_TABLE_HEAD, "%-14s %12s %12s %12s", "MODE", "MEAN ms", "MIN ms",
-                "MAX ms");
-    report_line(rep, RPT_TABLE_ROW, "%-14s %12.3f %12.3f %12.3f", "single-thread",
+    report_header(rep, "Thời gian (CLOCK_MONOTONIC)");
+    report_line(rep, RPT_TABLE_HEAD, "%-14s %12s %12s %12s", "CHẾ ĐỘ", "TB ms", "NHỎ NHẤT ms",
+                "LỚN NHẤT ms");
+    report_line(rep, RPT_TABLE_ROW, "%-14s %12.3f %12.3f %12.3f", "đơn luồng",
                 res->single_mean_ms, res->single_min_ms, res->single_max_ms);
     char label[24];
-    snprintf(label, sizeof label, "%d threads", cfg->threads);
+    snprintf(label, sizeof label, "%d luồng", cfg->threads);
     report_line(rep, RPT_TABLE_ROW, "%-14s %12.3f %12.3f %12.3f", label, res->multi_mean_ms,
                 res->multi_min_ms, res->multi_max_ms);
-    report_kv(rep, "Toc do tang (T1 / Tn)", "%.3f", res->speedup);
-    report_kv(rep, "Hieu suat (toc do / n)", "%.1f %%", res->efficiency * 100.0);
+    report_kv(rep, "Hệ số tăng tốc (T1 / Tn)", "%.3f", res->speedup);
+    report_kv(rep, "Hiệu suất (hệ số tăng tốc / n)", "%.1f %%", res->efficiency * 100.0);
     if (res->speedup < 1.0)
-        report_line(rep, RPT_WARN, "Multi-threading was slower here: thread creation, "
-                                   "memory bandwidth or too few CPUs dominate.");
+        report_line(rep, RPT_WARN, "Lần này chạy đa luồng chậm hơn. Chi phí tạo luồng, băng thông bộ nhớ hoặc số CPU có thể giới hạn tốc độ.");
     if (cfg->threads > ts_cpu_count())
-        report_line(rep, RPT_NOTE, "More threads than CPUs: threads time-share the CPUs, so "
-                                   "speedup is bounded by the CPU count.");
+        report_line(rep, RPT_NOTE, "Khi số luồng vượt số CPU, các luồng phải chia sẻ thời gian CPU.");
 
-    report_header(rep, "Can bang tai (lan da luong cuoi)");
-    report_line(rep, RPT_TABLE_HEAD, "%-10s %14s %12s", "THREAD", "UNITS", "TIME ms");
+    report_header(rep, "Phân bố công việc ở lần chạy đa luồng cuối");
+    report_line(rep, RPT_TABLE_HEAD, "%-10s %14s %12s", "LUỒNG", "ĐƠN VỊ", "THỜI GIAN ms");
     for (int i = 0; i < cfg->threads; i++)
-        report_line(rep, RPT_TABLE_ROW, "Compute-%02d %14llu %12.3f", i + 1,
+        report_line(rep, RPT_TABLE_ROW, "Tính-%02d %14llu %12.3f", i + 1,
                     (unsigned long long)res->per_thread[i].items,
                     ts_ns_to_ms(res->per_thread[i].elapsed_ns));
-    report_line(rep, RPT_NOTE, "Partial results are combined after pthread_join(): no shared "
-                               "variable is written concurrently, so no lock is needed.");
+    report_line(rep, RPT_NOTE, "Các kết quả riêng được cộng sau pthread_join(). Các luồng không ghi đồng thời vào biến chung nên không cần khóa.");
 }

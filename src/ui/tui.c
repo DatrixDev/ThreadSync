@@ -104,7 +104,16 @@ static void put(int y, int x, int attr, const char *fmt, ...)
     va_end(ap);
     if (attr)
         attron(attr);
-    mvaddnstr(y, x, buf, COLS - x);
+    /* All localized labels use NFC UTF-8, one column per Vietnamese letter. */
+    size_t bytes = 0;
+    for (int col = x; col < COLS && buf[bytes]; ++col) {
+        unsigned char c = (unsigned char)buf[bytes];
+        size_t n = c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4;
+        if (bytes + n >= sizeof buf || memchr(buf + bytes, 0, n))
+            break;
+        bytes += n;
+    }
+    mvaddnstr(y, x, buf, (int)bytes);
     if (attr)
         attroff(attr);
 }
@@ -179,9 +188,9 @@ static bool too_small(void)
     if (LINES >= TS_TUI_MIN_ROWS && COLS >= TS_TUI_MIN_COLS)
         return false;
     erase();
-    put(0, 0, TA_BOLD, "Terminal too small: %dx%d", COLS, LINES);
-    put(1, 0, 0, "ThreadSync needs at least %dx%d.", TS_TUI_MIN_COLS, TS_TUI_MIN_ROWS);
-    put(2, 0, 0, "Resize the window, or press q to quit.");
+    put(0, 0, TA_BOLD, "Cửa sổ quá nhỏ: %dx%d", COLS, LINES);
+    put(1, 0, 0, "ThreadSync cần ít nhất %dx%d.", TS_TUI_MIN_COLS, TS_TUI_MIN_ROWS);
+    put(2, 0, 0, "Hãy mở rộng cửa sổ hoặc nhấn q để thoát.");
     refresh();
     return true;
 }
@@ -260,7 +269,7 @@ static const ts_module_t *current_module(void)
 static void *runner_main(void *p)
 {
     runner_t *r = p;
-    logger_set_thread_name("Runner");
+    logger_set_thread_name("Luồng điều khiển");
     r->rc = modules_execute(r->module, &r->values, r->report);
     atomic_store(&r->done, true);
     return NULL;
@@ -274,7 +283,7 @@ static void start_run(void)
     if (ui.run.report == NULL)
         ui.run.report = calloc(1, sizeof *ui.run.report);
     if (ui.run.report == NULL) {
-        ui_flash("out of memory");
+        ui_flash("Không đủ bộ nhớ");
         return;
     }
     ui.run.module = m;
@@ -285,7 +294,7 @@ static void start_run(void)
     monitor_reset(m->title); /* clear the previous picture before the first frame */
     int rc = pthread_create(&ui.run_thread, NULL, runner_main, &ui.run);
     if (rc != 0) {
-        ui_flash("cannot create the runner thread (error %d)", rc);
+        ui_flash("Không thể tạo luồng điều khiển (lỗi %d)", rc);
         return;
     }
     ui.running = true;
@@ -323,34 +332,35 @@ static void draw_menu(void)
 {
     char os[96];
     ts_os_description(os, sizeof os);
-    header("ThreadSync " TS_APP_VERSION " - Threading & Synchronization on NetBSD", os);
+    header("ThreadSync " TS_APP_VERSION " - Đa luồng và đồng bộ hóa trên NetBSD", os);
     static const char *const names[] = {
-        "Tao va quan ly thread", "Don luong va da luong", "Dieu kien tranh chap",
-        "Dong bo Mutex", "Dong bo Semaphore", "Bien dieu kien",
-        "Nha san xuat - tieu thu", "Doc - ghi", "Phat hien va ngan deadlock",
-        "Thread Pool", "He thong xu ly task", "Do hieu nang",
-        "Thong tin he thong", "Xem nhat ky"
+        "Tạo và quản lý luồng", "Đơn luồng và đa luồng", "Tranh chấp và mất cập nhật",
+        "Đồng bộ bằng mutex", "Đồng bộ bằng semaphore", "Biến điều kiện",
+        "Bên tạo và bên tiêu thụ", "Luồng đọc và luồng ghi", "Phát hiện và ngăn bế tắc",
+        "Nhóm luồng", "Hệ thống xử lý tác vụ", "Đo hiệu năng",
+        "Thông tin hệ thống", "Xem nhật ký"
     };
     static const char *const summaries[] = {
-        "tao, join, detach", "so sanh thoi gian", "cap nhat bi mat",
-        "khoa va vung toi han", "gioi han tai nguyen", "cho va bao hieu",
-        "hang doi co gioi han", "nhieu doc, ghi doc quyen", "do thi va thu tu khoa",
-        "worker va hang doi", "gui task, ket qua, thong ke", "benchmark va CSV",
-        "OS, CPU va POSIX", "cac su kien gan day"
+        "Tạo, chờ và tách luồng", "So sánh thời gian", "Cập nhật bị mất",
+        "Khóa và vùng tới hạn", "Giới hạn tài nguyên", "Chờ và báo hiệu",
+        "Hàng đợi có giới hạn", "Nhiều luồng đọc, một luồng ghi", "Đồ thị chờ và thứ tự khóa",
+        "Luồng xử lý và hàng đợi", "Gửi tác vụ, xem kết quả và thống kê", "Đo thời gian và xuất CSV",
+        "Hệ điều hành, CPU và POSIX", "Các sự kiện gần đây"
     };
-    put(2, 2, color(CP_TITLE) | TA_BOLD, "Chon chuc nang:");
+    put(2, 2, color(CP_TITLE) | TA_BOLD, "Chọn chức năng:");
     int top = 3;
     for (int i = 0; i < ui.nmods && top + i < LINES - 6; i++) {
         const ts_module_t *m = &ui.mods[i];
         int a = i == ui.sel_module ? (g_colors ? color(CP_SELECT) : TA_REVERSE) : 0;
-        put(top + i, 2, a, " %2d. %-36s %-36s ", m->number, names[i], summaries[i]);
+        put(top + i, 2, a, " %2d. %s", m->number, names[i]);
+        put(top + i, 41, a, "%s", summaries[i]);
     }
     const ts_module_t *m = current_module();
     int y = LINES - 5;
     for (const char *const *d = m->description; d != NULL && *d != NULL && y < LINES - 2; d++)
         put(y++, 2, color(CP_NOTE), "%s", *d);
     draw_flash(LINES - 2);
-    footer("Len/Xuong chon  Enter mo  1-9 chon nhanh  ? tro giup  q thoat");
+    footer("↑/↓ chọn  Enter mở  1-9 chọn nhanh  ? trợ giúp  q thoát");
 }
 
 static void open_module(void)
@@ -394,11 +404,33 @@ static bool handle_menu(int ch)
 
 /* ---------------- screen: parameters ---------------- */
 
+static const char *choice_label(const char *value)
+{
+    static const struct { const char *key, *label; } choices[] = {
+        { "yes", "Có" }, { "no", "Không" }, { "sum", "Tính tổng" },
+        { "prime", "Số nguyên tố" }, { "primes", "Đếm nguyên tố" }, { "blocks", "Khối dữ liệu" },
+        { "static", "Chia trước" }, { "dynamic", "Cấp việc động" }, { "counter", "Bộ đếm" },
+        { "inventory", "Tồn kho" }, { "bank", "Số dư" }, { "compare", "So sánh" },
+        { "loadstore", "Đọc rồi ghi" }, { "atomic", "Nguyên tử" }, { "unsafe", "Không an toàn" },
+        { "mutex", "Khóa mutex" }, { "lock", "Chờ khóa" }, { "trylock", "Thử khóa" },
+        { "none", "Không khóa" }, { "condvar", "Biến điều kiện" }, { "rwlock", "Khóa đọc/ghi" },
+        { "detect", "Phát hiện" }, { "ordering", "Theo thứ tự" }, { "timeout", "Giới hạn chờ" },
+        { "process", "Tiến trình riêng" }, { "checksum", "Mã kiểm" }, { "mixed", "Hỗn hợp" },
+        { "quick", "Nhanh" }, { "full", "Đầy đủ" }, { "all", "Tất cả" }, { "compute", "Tính toán" },
+        { "sync", "Đồng bộ" }, { "pool", "Nhóm luồng" }, { "prodcons", "Tạo và nhận" },
+        { "debug", "Gỡ lỗi" }, { "info", "Thông tin" }, { "warn", "Cảnh báo" }, { "error", "Lỗi" }
+    };
+    for (size_t i = 0; i < TS_ARRAY_LEN(choices); ++i)
+        if (strcmp(value, choices[i].key) == 0)
+            return choices[i].label;
+    return value;
+}
+
 static void draw_params(void)
 {
     const ts_module_t *m = current_module();
     char title[96];
-    snprintf(title, sizeof title, "%d. %s - tham so", m->number, m->title);
+    snprintf(title, sizeof title, "%d. %s - tham số", m->number, m->title);
     header(title, NULL);
     int y = 2;
     for (const char *const *d = m->description; d != NULL && *d != NULL; d++)
@@ -412,15 +444,19 @@ static void draw_params(void)
         if (p->kind == TS_PARAM_INT)
             snprintf(range, sizeof range, "%ld..%ld", p->min, p->max);
         else if (p->kind == TS_PARAM_BOOL)
-            snprintf(range, sizeof range, "yes/no");
+            snprintf(range, sizeof range, "có/không");
         else
-            snprintf(range, sizeof range, "%d choices", p->choice_count);
+            snprintf(range, sizeof range, "%d lựa chọn", p->choice_count);
         bool sel = i == ui.sel_param;
         int a = sel ? (g_colors ? color(CP_SELECT) : TA_REVERSE) : 0;
-        if (sel && ui.editing)
-            put(y + i, 2, a, " %-32s [%s_]%*s", p->label, ui.input, 20, "");
-        else
-            put(y + i, 2, a, " %-32s < %-14s >  %-20s", p->label, val, range);
+        put(y + i, 2, a, " %s", p->label);
+        if (sel && ui.editing) {
+            put(y + i, 38, a, "[%s_]", ui.input);
+        } else {
+            const char *display = p->kind == TS_PARAM_INT ? val : choice_label(val);
+            put(y + i, 38, a, "< %s >", display);
+            put(y + i, 58, a, "%s", range);
+        }
     }
     const ts_param_def_t *p = &m->params[ui.sel_param];
     int hy = y + m->param_count + 1;
@@ -433,16 +469,16 @@ static void draw_params(void)
             if (c + 1 < p->choice_count)
                 strncat(list, " | ", sizeof list - strlen(list) - 1);
         }
-        put(hy + 1, 2, 0, "Lua chon: %s", list);
+        put(hy + 1, 2, 0, "Giá trị khi nhập bằng bàn phím: %s", list);
     }
-    put(hy + 2, 2, 0, "Lenh CLI: threadsync run %s ...", m->key);
+    put(hy + 2, 2, 0, "Lệnh CLI: threadsync run %s ...", m->key);
     draw_flash(LINES - 2);
     if (ui.editing)
-        footer("Nhap gia tri  Enter chap nhan  Esc huy");
+        footer("Nhập giá trị  Enter xác nhận  Esc hủy");
     else
         footer(m->kind == TS_MODULE_TASK_SYSTEM
-                   ? "Len/Xuong chon  Trai/Phai doi  Enter nhap  r bat dau  d mac dinh  q quay lai"
-                   : "Len/Xuong chon  Trai/Phai doi  Enter nhap  r chay  d mac dinh  q quay lai");
+                   ? "↑/↓ chọn  ←/→ đổi  Enter nhập  r bắt đầu  d mặc định  q trở về"
+                   : "↑/↓ chọn  ←/→ đổi  Enter nhập  r chạy  d mặc định  q trở về");
 }
 
 static void start_task_system(void);
@@ -500,7 +536,7 @@ static void handle_params(int ch)
         ui.input_len = 0;
     } else if (ch == 'd' || ch == 'D') {
         modules_default_values(m, &ui.values[ui.sel_module]);
-        ui_flash("defaults restored");
+        ui_flash("Đã khôi phục mặc định");
     } else if (ch == 'r' || ch == 'R' || ch == KEY_F(5)) {
         if (m->kind == TS_MODULE_TASK_SYSTEM)
             start_task_system();
@@ -520,7 +556,7 @@ static void draw_logs_box(int y0, int rows, ts_log_level_t min)
 {
     if (rows <= 1)
         return;
-    put(y0, 0, color(CP_TITLE) | TA_BOLD, "-- Recent log (%s+) ", logger_level_name(min));
+    put(y0, 0, color(CP_TITLE) | TA_BOLD, "-- Nhật ký gần đây (%s+) ", logger_level_name(min));
     size_t n = logger_snapshot(g_logs, (size_t)(rows - 1), min);
     for (size_t i = 0; i < n; i++) {
         const ts_log_entry_t *e = &g_logs[i];
@@ -534,7 +570,7 @@ static void draw_logs_box(int y0, int rows, ts_log_level_t min)
 
 static void draw_cells(int y, const ts_monitor_snapshot_t *s)
 {
-    put(y, 0, color(CP_TITLE) | TA_BOLD, "-- %s  (H = next read, T = next write)", s->cells_label);
+    put(y, 0, color(CP_TITLE) | TA_BOLD, "-- %s (H = vị trí đọc tiếp, T = vị trí ghi tiếp)", s->cells_label);
     int per_line = (COLS - 2) / 5;
     int shown = TS_MIN(s->cell_count, per_line);
     char line[512] = "", marks[512] = "";
@@ -553,7 +589,7 @@ static void draw_cells(int y, const ts_monitor_snapshot_t *s)
     put(y + 1, 1, color(CP_RUNNING), "%s", line);
     put(y + 2, 1, color(CP_WARN), "%s", marks);
     if (s->cell_count > shown)
-        put(y + 1, COLS - 10, TA_DIM, "+%d more", s->cell_count - shown);
+        put(y + 1, COLS - 10, TA_DIM, "+%d mục khác", s->cell_count - shown);
 }
 
 static void draw_run(void)
@@ -565,13 +601,13 @@ static void draw_run(void)
     uint64_t end = ui.running ? ts_now_ns() : ui.run_end_ns;
     ts_format_duration(end - ui.run_start_ns, el, sizeof el);
     snprintf(title, sizeof title, "%d. %s", m->number, m->title);
-    snprintf(right, sizeof right, "%s  %s", ui.running ? "RUNNING" : "FINISHED", el);
+    snprintf(right, sizeof right, "%s  %s", ui.running ? "ĐANG CHẠY" : "ĐÃ XONG", el);
     header(title, right);
 
-    put(1, 1, TA_BOLD, "Status: %s", s->status);
+    put(1, 1, TA_BOLD, "Trạng thái: %s", s->status);
     if (s->progress_total > 0) {
         double f = (double)s->progress_done / (double)s->progress_total;
-        put(2, 1, 0, "Progress %llu/%llu", (unsigned long long)s->progress_done,
+        put(2, 1, 0, "Tiến độ %llu/%llu", (unsigned long long)s->progress_done,
             (unsigned long long)s->progress_total);
         bar(2, 30, COLS - 32, f, color(CP_BAR));
     }
@@ -585,23 +621,25 @@ static void draw_run(void)
     int thread_rows = bottom - y - extra;
     if (thread_rows < 4)
         thread_rows = 4;
-    put(3, 0, TA_BOLD | TA_UNDERLINE, "%-3s %-14s %-9s %-9s %8s %9s  %-s", "ID", "THREAD", "ROLE",
-        "STATE", "OPS", "WAIT ms", "DETAIL");
+    put(3, 0, TA_BOLD | TA_UNDERLINE, "%-3s %-14s %-9s %-9s %8s %9s  %-s", "ID", "LUỒNG", "VAI TRÒ",
+        "TRẠNG THÁI", "LƯỢT", "CHỜ ms", "CHI TIẾT");
     int shown = TS_MIN(s->thread_count, thread_rows);
     for (int i = 0; i < shown; i++) {
         const ts_thread_info_t *t = &s->threads[i];
-        put(y + i, 0, 0, "%-3d %-14.14s %-9.9s", t->id, t->name, t->role);
+        put(y + i, 0, 0, "%-3d %s", t->id, t->name);
+        put(y + i, 19, 0, "%s", t->role);
         put(y + i, 29, state_attr(t->state), "%-9s", monitor_state_name(t->state));
         put(y + i, 39, 0, "%8llu %9.1f  %s", (unsigned long long)t->ops, ts_ns_to_ms(t->wait_ns),
             t->detail);
     }
     if (s->thread_count > shown)
-        put(y + shown, 0, TA_DIM, "... %d more thread(s)", s->thread_count - shown);
+        put(y + shown, 0, TA_DIM, "... còn %d luồng", s->thread_count - shown);
     y += shown + (s->thread_count > shown ? 1 : 0) + 1;
 
     for (int g = 0; g < s->gauge_count && y < bottom; g++, y++) {
         const ts_gauge_t *gg = &s->gauges[g];
-        put(y, 0, 0, "%-24.24s %6ld / %-6ld", gg->label, gg->value, gg->max);
+        put(y, 0, 0, "%s", gg->label);
+        put(y, 26, 0, "%6ld / %-6ld", gg->value, gg->max);
         if (gg->max > 0)
             bar(y, 42, COLS - 44, (double)gg->value / (double)gg->max, color(CP_BAR));
     }
@@ -615,11 +653,11 @@ static void draw_run(void)
     draw_logs_box(LINES - 1 - log_rows, log_rows, TS_LOG_INFO);
     draw_flash(LINES - 2);
     if (ui.running)
-        footer("c dung an toan  (chuong trinh van dang chay)");
+        footer("c dừng an toàn (chương trình đang chạy)");
     else
-        footer(ui.run.rc == 0 ? "Enter xem ket qua  r chay lai  q quay lai  [kiem tra dat]"
-               : ui.run.rc == 1 ? "Enter xem ket qua  r chay lai  q quay lai  [kiem tra that bai]"
-                                : "Enter xem ket qua  r chay lai  q quay lai  [co loi]");
+        footer(ui.run.rc == 0 ? "Enter xem kết quả  r chạy lại  q trở về  [đạt]"
+               : ui.run.rc == 1 ? "Enter xem kết quả  r chạy lại  q trở về  [kiểm tra thất bại]"
+                                : "Enter xem kết quả  r chạy lại  q trở về  [có lỗi]");
 }
 
 static void handle_run(int ch)
@@ -627,7 +665,7 @@ static void handle_run(int ch)
     if (ui.running) {
         if (ch == 'c' || ch == 'C') {
             ts_request_cancel();
-            ui_flash("cancel requested: threads stop at their next check point");
+            ui_flash("Đã yêu cầu hủy, các luồng sẽ dừng ở điểm kiểm tra kế tiếp");
         }
         return;
     }
@@ -655,15 +693,15 @@ static void format_report_line(const ts_report_line_t *l, char *buf, size_t len,
         snprintf(buf, len, "  %-34s %s", l->key, l->text);
         break;
     case RPT_GOOD:
-        snprintf(buf, len, "  [PASS] %s", l->text);
+        snprintf(buf, len, "  [ĐẠT] %s", l->text);
         *attr = color(CP_GOOD) | TA_BOLD;
         break;
     case RPT_BAD:
-        snprintf(buf, len, "  [FAIL] %s", l->text);
+        snprintf(buf, len, "  [LỖI] %s", l->text);
         *attr = color(CP_BAD) | TA_BOLD;
         break;
     case RPT_WARN:
-        snprintf(buf, len, "  [WARN] %s", l->text);
+        snprintf(buf, len, "  [LƯU Ý] %s", l->text);
         *attr = color(CP_WARN) | TA_BOLD;
         break;
     case RPT_NOTE:
@@ -690,7 +728,7 @@ static void draw_report(void)
 {
     const ts_report_t *r = ui.run.report;
     char right[64];
-    snprintf(right, sizeof right, "checks: %d passed, %d failed", r->checks_passed,
+    snprintf(right, sizeof right, "Kiểm tra: %d đạt, %d lỗi", r->checks_passed,
              r->checks_failed);
     header(r->title, right);
     int rows = LINES - 3;
@@ -704,11 +742,10 @@ static void draw_report(void)
         put(1 + i, 0, a, "%s", buf);
     }
     if (r->truncated)
-        put(LINES - 2, 1, color(CP_WARN), "(report truncated at %d lines)", TS_REPORT_MAX_LINES);
+        put(LINES - 2, 1, color(CP_WARN), "(báo cáo giới hạn ở %d dòng)", TS_REPORT_MAX_LINES);
     draw_flash(LINES - 2);
     char keys[128];
-    snprintf(keys, sizeof keys, "Up/Down/PgUp/PgDn scroll  s save to file  r run again  q back"
-                                "   line %d/%d", TS_MIN(ui.report_top + 1, r->count), r->count);
+    snprintf(keys, sizeof keys, "↑/↓ hoặc PgUp/PgDn cuộn  s lưu  r chạy lại  q trở về   dòng %d/%d", TS_MIN(ui.report_top + 1, r->count), r->count);
     footer(keys);
 }
 
@@ -722,13 +759,13 @@ static void save_report(void)
     FILE *fp = fopen(path, "w");
     if (fp == NULL) {
         char eb[96];
-        ui_flash("cannot write %s: %s", path, ts_strerror(errno, eb, sizeof eb));
+        ui_flash("Không ghi được %s: %s", path, ts_strerror(errno, eb, sizeof eb));
         return;
     }
     report_print(ui.run.report, fp);
     fclose(fp);
-    ui_flash("report saved to %s", path);
-    LOG_INFO(MOD, "report saved to %s", path);
+    ui_flash("Đã lưu báo cáo tại %s", path);
+    LOG_INFO(MOD, "Đã lưu báo cáo tại %s", path);
 }
 
 static void handle_report(int ch)
@@ -751,9 +788,9 @@ static void draw_logs(void)
 {
     static const char *const LV[] = { "DEBUG", "INFO", "WARN", "ERROR" };
     char right[96];
-    snprintf(right, sizeof right, "level >= %s   file: %s", LV[ui.log_level],
-             logger_file_path() ? logger_file_path() : "(none)");
-    header("14. View Logs (live)", right);
+    snprintf(right, sizeof right, "Mức >= %s   tệp: %s", LV[ui.log_level],
+             logger_file_path() ? logger_file_path() : "(trống)");
+    header("14. Theo dõi nhật ký", right);
     int rows = LINES - 3;
     size_t n = logger_snapshot(g_logs, TS_LOG_RING_CAPACITY, (ts_log_level_t)ui.log_level);
     int max_off = (int)n > rows ? (int)n - rows : 0;
@@ -770,10 +807,10 @@ static void draw_logs(void)
             e->time_text, logger_level_name(e->level), e->thread, e->module, e->message);
     }
     if (n == 0)
-        put(2, 2, TA_DIM, "(no log entry at this level yet)");
+        put(2, 2, TA_DIM, "(chưa có mục nhật ký ở mức này)");
     draw_flash(LINES - 2);
-    footer(ui.log_offset == 0 ? "1 debug 2 info 3 warn 4 error  Up/PgUp scroll  q back   [following]"
-                              : "1 debug 2 info 3 warn 4 error  Down/End follow  q back   [scrolled]");
+    footer(ui.log_offset == 0 ? "1 gỡ lỗi  2 thông tin  3 cảnh báo  4 lỗi  ↑/PgUp cuộn  q trở về  [đang theo dõi]"
+                              : "1 gỡ lỗi  2 thông tin  3 cảnh báo  4 lỗi  ↓/End theo dõi  q trở về");
 }
 
 static void handle_logs(int ch)
@@ -805,18 +842,17 @@ static void start_task_system(void)
 {
     const ts_param_values_t *v = &ui.values[ui.sel_module];
     taskmgr_config_t cfg = { (int)v->v[0], (int)v->v[1], (int)v->v[2], (size_t)v->v[3] };
-    monitor_reset("Concurrent Task Processing System");
+    monitor_reset("Hệ thống xử lý tác vụ đồng thời");
     ts_clear_cancel();
     int rc = taskmgr_create(&ui.tm, &cfg);
     if (rc != 0) {
-        ui_flash("cannot start the task system (error %d)", rc);
+        ui_flash("Không khởi động được hệ thống tác vụ (lỗi %d)", rc);
         ui.tm = NULL;
         return;
     }
     ui.msg_count = 0;
     ui.cmd_mode = false;
-    msg_out(NULL, "Task system started. Keys: b batch, p prime, t text, f file, k checksum, "
-                  ": command");
+    msg_out(NULL, "Hệ thống đã chạy. b gửi loạt, p số nguyên tố, t văn bản, f tệp, k mã kiểm, : nhập lệnh");
     ui.screen = SCR_TASKS;
 }
 
@@ -825,14 +861,14 @@ static void stop_task_system(void)
     if (ui.tm == NULL)
         return;
     erase();
-    header("11. Concurrent Task Processing System", "shutting down");
-    put(2, 2, TA_BOLD, "Cancelling unstarted tasks and finishing running ones (graceful drain)...");
+    header("11. Hệ thống xử lý tác vụ đồng thời", "Đang dừng");
+    put(2, 2, TA_BOLD, "Đang hủy tác vụ chưa chạy và chờ các tác vụ còn lại hoàn tất...");
     refresh();
     tshell_execute(ui.tm, "cancel all", msg_out, NULL);
     taskmgr_destroy(ui.tm); /* drains, joins the dispatcher and every worker */
     ui.tm = NULL;
     ui.screen = SCR_PARAMS;
-    ui_flash("task system stopped cleanly");
+    ui_flash("Hệ thống tác vụ đã dừng an toàn");
 }
 
 static void draw_tasks(void)
@@ -843,26 +879,24 @@ static void draw_tasks(void)
     taskmgr_pool_snapshot(ui.tm, &snap);
     char up[24], right[64];
     ts_format_duration(st.uptime_ns, up, sizeof up);
-    snprintf(right, sizeof right, "%s  up %s", st.accepting ? "ACCEPTING" : "DRAINING", up);
-    header("11. Concurrent Task Processing System", right);
+    snprintf(right, sizeof right, "%s  thời gian chạy %s", st.accepting ? "ĐANG NHẬN" : "ĐANG DỪNG", up);
+    header("11. Hệ thống xử lý tác vụ đồng thời", right);
 
-    put(1, 1, TA_BOLD, "Submitted %-6llu Pending %-5llu Queued %-5llu Running %-4llu",
+    put(1, 1, TA_BOLD, "Đã gửi %-6llu Chờ %-5llu Trong hàng %-5llu Đang chạy %-4llu",
         (unsigned long long)st.submitted, (unsigned long long)st.pending,
         (unsigned long long)st.queued, (unsigned long long)st.running);
-    put(2, 1, 0, "Completed ");
+    put(2, 1, 0, "Hoàn tất ");
     put(2, 11, color(CP_GOOD) | TA_BOLD, "%-6llu", (unsigned long long)st.completed);
-    put(2, 18, 0, "Failed ");
+    put(2, 18, 0, "Thất bại ");
     put(2, 25, color(CP_BAD) | TA_BOLD, "%-5llu", (unsigned long long)st.failed);
-    put(2, 31, 0, "Cancelled ");
+    put(2, 31, 0, "Đã hủy ");
     put(2, 41, color(CP_WARN), "%-5llu", (unsigned long long)st.cancelled);
-    put(2, 48, 0, "Throughput %.1f task/s", st.throughput);
-    put(3, 1, 0, "Avg wait %.2f ms  Avg exec %.2f ms  I/O slots %d/%d (max %d)  lock-order "
-                 "violations %ld", st.avg_wait_ms, st.avg_exec_ms, st.io_active, st.io_limit,
+    put(2, 48, 0, "Thông lượng %.1f tác vụ/s", st.throughput);
+    put(3, 1, 0, "Chờ TB %.2f ms  Xử lý TB %.2f ms  I/O %d/%d (đỉnh %d)  Vi phạm thứ tự khóa %ld", st.avg_wait_ms, st.avg_exec_ms, st.io_active, st.io_limit,
         st.io_max_observed, st.lock_order_violations);
 
     /* bounded queue of the pool */
-    put(4, 0, color(CP_TITLE) | TA_BOLD, "-- Pool queue %zu/%zu (high-water %zu, dispatcher "
-                                        "blocked %llu x)", snap.queue.count, snap.queue.capacity,
+    put(4, 0, color(CP_TITLE) | TA_BOLD, "-- Hàng đợi %zu/%zu (đỉnh %zu, bộ điều phối chờ %llu lần)", snap.queue.count, snap.queue.capacity,
         snap.queue.high_water, (unsigned long long)snap.queue.producer_waits);
     char line[512] = "";
     int per_line = (COLS - 2) / 6;
@@ -881,7 +915,7 @@ static void draw_tasks(void)
 
     /* workers */
     int y = 6;
-    put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Workers (%d busy of %d)", snap.busy, snap.workers);
+    put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Luồng xử lý (%d bận trên %d)", snap.busy, snap.workers);
     int avail = LINES - 2 - 6 - y; /* keep room for tasks + messages */
     int wshow = TS_MIN(snap.workers, TS_MAX(2, avail / 2));
     int per_row = COLS >= 120 ? 2 : 1;
@@ -893,22 +927,22 @@ static void draw_tasks(void)
               : w->state == POOL_WORKER_IDLE ? color(CP_WAITING) : color(CP_FINISHED);
         char cur[24] = "";
         if (w->state == POOL_WORKER_BUSY)
-            snprintf(cur, sizeof cur, "task #%llu", (unsigned long long)w->current_tag);
+            snprintf(cur, sizeof cur, "Tác vụ #%llu", (unsigned long long)w->current_tag);
         double util = snap.uptime_ns ? 100.0 * (double)w->busy_ns / (double)snap.uptime_ns : 0;
-        put(row, col, 0, "Worker-%02d ", i + 1);
+        put(row, col, 0, "Luồng-%02d ", i + 1);
         put(row, col + 10, a, "%-8s", pool_worker_state_name(w->state));
-        put(row, col + 19, 0, "%-12s done %-5llu fail %-3llu util %4.1f%%", cur,
+        put(row, col + 19, 0, "%-12s xong %-5llu lỗi %-3llu bận %4.1f%%", cur,
             (unsigned long long)w->tasks_done, (unsigned long long)w->tasks_failed, util);
     }
     int wrows = (TS_MIN(wshow * per_row, snap.workers) + per_row - 1) / per_row;
     if (snap.workers > wshow * per_row)
-        put(y + wrows, 0, TA_DIM, "... %d more worker(s)", snap.workers - wshow * per_row);
+        put(y + wrows, 0, TA_DIM, "... còn %d luồng", snap.workers - wshow * per_row);
     y += wrows + (snap.workers > wshow * per_row ? 1 : 0);
 
     /* recent tasks */
     int msg_rows = 4;
     int task_rows = LINES - 2 - msg_rows - y - 1;
-    put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Recent tasks (newest first)");
+    put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Tác vụ gần đây (mới nhất trước)");
     if (task_rows > 0) {
         ts_task_record_t recs[64];
         size_t n = taskmgr_list(ui.tm, recs, (size_t)TS_MIN(task_rows, 64), 0, true, -1);
@@ -941,7 +975,7 @@ static void draw_tasks(void)
         put(LINES - 1, 0, TA_BOLD, "tasks> %s_", ui.input);
     } else {
         draw_flash(LINES - 2);
-        footer("b loat  p so nguyen to  t van ban  f tep  k checksum  x huy  : lenh  q dung");
+        footer("b gửi loạt  p nguyên tố  t văn bản  f tệp  k mã kiểm  x hủy  : lệnh  q dừng");
     }
 }
 
@@ -957,8 +991,7 @@ static void submit_quick(ts_task_type_t type)
                  (unsigned long long)(counter * 100000ULL + 400000ULL));
         break;
     case TASK_TEXT:
-        snprintf(cmd, sizeof cmd, "submit text \"Concurrency is about structure, parallelism "
-                                  "is about execution (%llu)\"", (unsigned long long)counter);
+        snprintf(cmd, sizeof cmd, "submit text \"Các luồng chia sẻ bộ nhớ của tiến trình (%llu)\"", (unsigned long long)counter);
         break;
     case TASK_FILE_STATS:
         snprintf(cmd, sizeof cmd, "submit file data/sample.txt");
@@ -978,8 +1011,7 @@ static void handle_tasks(int ch)
             char first[16] = "";
             sscanf(ui.input, "%15s", first);
             if (ts_str_ieq(first, "wait") || ts_str_ieq(first, "sleep")) {
-                msg_out(NULL, "'wait'/'sleep' would freeze the screen: watch the dashboard "
-                              "instead (or use the CLI shell)");
+                msg_out(NULL, "Lệnh wait/sleep làm giao diện ngừng cập nhật. Hãy theo dõi tiến độ trên màn hình hoặc dùng lệnh này trong CLI.");
             } else if (ts_str_ieq(first, "quit") || ts_str_ieq(first, "exit")) {
                 stop_task_system();
             } else if (ui.input_len > 0) {
@@ -1038,25 +1070,25 @@ static void handle_tasks(int ch)
 static void draw_help(void)
 {
     static const char *const L[] = {
-        "Dieu huong",
-        "  Len/Xuong (k/j): di chuyen   Enter: mo/chon   q hoac Esc: quay lai",
-        "  Trai/Phai (h/l): doi gia tri   d: mac dinh   r hoac F5: chay",
+        "Điều hướng",
+        "  ↑/↓ (k/j) di chuyển   Enter mở hoặc chọn   q hoặc Esc trở về",
+        "  ←/→ (h/l) đổi giá trị   d khôi phục mặc định   r hoặc F5 chạy",
         "",
-        "Trang thai thread",
-        "  RUNNING: dang chay   WAITING: dang cho khoa, semaphore hoac bien dieu kien",
-        "  CRITICAL: trong vung toi han   SLEEPING: dang nghi",
-        "  FINISHED/JOINED: da ket thuc/da join   ABORTED: da dung",
-        "  c: yeu cau dung module dang chay an toan",
+        "Trạng thái luồng",
+        "  Đang chạy: xử lý công việc. Đang chờ: đợi khóa, semaphore hoặc biến điều kiện.",
+        "  Giữ khóa: ở vùng tới hạn. Đang ngủ: tạm nghỉ.",
+        "  Đã xong: kết thúc. Đã thu hồi: đã join. Đã dừng: bị ngắt.",
+        "  c yêu cầu dừng mô-đun an toàn",
         "",
-        "Bao cao: Len/Xuong/PgUp/PgDn: cuon   s: luu   r: chay lai",
-        "Nhat ky: 1-4: muc log   Len/PgUp: cuon   End: theo doi moi nhat",
-        "Task: b: gui loat   p/t/f/k: gui task   x: huy   : lenh   q: dung",
+        "Báo cáo: ↑/↓ hoặc PgUp/PgDn cuộn, s lưu, r chạy lại",
+        "Nhật ký: 1-4 chọn mức, ↑/PgUp cuộn, End theo dõi mới nhất",
+        "Tác vụ: b gửi loạt, p/t/f/k gửi tác vụ, x hủy, : nhập lệnh, q dừng",
     };
-    header("Tro giup", "nhan phim bat ky");
+    header("Trợ giúp", "Nhấn phím bất kỳ");
     for (size_t i = 0; i < TS_ARRAY_LEN(L) && (int)i + 2 < LINES - 1; i++)
         put((int)i + 2, 2, L[i][0] != ' ' && L[i][0] != '\0' ? color(CP_TITLE) | TA_BOLD : 0,
             "%s", L[i]);
-    footer("nhan phim bat ky de quay lai");
+    footer("Nhấn phím bất kỳ để trở về");
 }
 
 /* ---------------- main loop ---------------- */
@@ -1080,7 +1112,7 @@ int tui_run(void)
         modules_default_values(&ui.mods[i], &ui.values[i]);
     ui.log_level = TS_LOG_INFO;
     ui.screen = SCR_MENU;
-    LOG_INFO(MOD, "TUI started (%dx%d, colors %s)", COLS, LINES, g_colors ? "on" : "off");
+    LOG_INFO(MOD, "Đã mở giao diện (%dx%d, màu %s)", COLS, LINES, g_colors ? "on" : "off");
 
     bool quit = false;
     while (!quit) {
@@ -1127,8 +1159,8 @@ int tui_run(void)
      * terminal. All threads are joined before returning. */
     if (ui.running || ui.tm != NULL) {
         erase();
-        header("ThreadSync", "exiting");
-        put(2, 2, TA_BOLD, "Stopping running threads cleanly...");
+        header("ThreadSync", "Đang thoát");
+        put(2, 2, TA_BOLD, "Đang dừng các luồng an toàn...");
         refresh();
     }
     stop_run_blocking();
@@ -1141,7 +1173,7 @@ int tui_run(void)
     ui.run.report = NULL;
     endwin();
     delscreen(scr);
-    LOG_INFO(MOD, "TUI closed");
+    LOG_INFO(MOD, "Đã đóng giao diện");
     return 0;
 }
 

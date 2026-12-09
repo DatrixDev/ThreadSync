@@ -31,7 +31,7 @@
 #include <unistd.h>
 #endif
 
-#define MOD "So thread"
+#define MOD "Số luồng"
 #define WORK_STEPS 10
 
 typedef struct {
@@ -50,7 +50,7 @@ typedef struct {
     bool     cancelled;
 } worker_result_t;
 
-static const char *const LIFE_NAMES[] = { "NEW", "RUNNING", "FINISHED", "JOINED", "FAILED" };
+static const char *const LIFE_NAMES[] = { "MỚI", "ĐANG CHẠY", "ĐÃ XONG", "ĐÃ THU HỒI", "THẤT BẠI" };
 
 const char *thrmgr_life_name(thrmgr_life_t life)
 {
@@ -71,15 +71,15 @@ void thrmgr_default_config(thrmgr_config_t *cfg)
 int thrmgr_validate(const thrmgr_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->thread_count < 1 || cfg->thread_count > TS_MAX_DEMO_THREADS) {
-        snprintf(err, errlen, "thread count must be in [1, %d]", TS_MAX_DEMO_THREADS);
+        snprintf(err, errlen, "Số luồng phải từ 1 đến %d", TS_MAX_DEMO_THREADS);
         return EINVAL;
     }
     if (cfg->iterations < 1 || cfg->iterations > 50000000L) {
-        snprintf(err, errlen, "iterations must be in [1, 50000000]");
+        snprintf(err, errlen, "Số vòng lặp phải từ 1 đến 50000000");
         return EINVAL;
     }
     if (cfg->step_delay_ms < 0 || cfg->step_delay_ms > 1000) {
-        snprintf(err, errlen, "step delay must be in [0, 1000] ms");
+        snprintf(err, errlen, "Độ trễ mỗi bước phải từ 0 đến 1000 ms");
         return EINVAL;
     }
     return 0;
@@ -95,12 +95,12 @@ static uint64_t expected_sum(int id, long n)
 static void *worker_main(void *p)
 {
     worker_arg_t *a = p; /* argument passed through pthread_create() */
-    logger_set_thread_name("Thread-%02d", a->logical_id);
+    logger_set_thread_name("Luồng-%02d", a->logical_id);
 
     int now_active = atomic_fetch_add(a->active, 1) + 1;
     ts_atomic_max_int(a->peak, now_active);
-    monitor_set_state(a->monitor_id, TS_THREAD_RUNNING, "started, computing 0%%");
-    LOG_DEBUG(MOD, "started with argument {id=%d, iterations=%ld}", a->logical_id,
+    monitor_set_state(a->monitor_id, TS_THREAD_RUNNING, "Đã bắt đầu, tiến độ 0%%");
+    LOG_DEBUG(MOD, "Bắt đầu với id=%d, số vòng lặp=%ld", a->logical_id,
               a->iterations);
 
     uint64_t t0 = ts_now_ns();
@@ -118,14 +118,14 @@ static void *worker_main(void *p)
             sum += (uint64_t)k * factor;
         monitor_add_ops(a->monitor_id, (uint64_t)(end - start + 1));
         if (a->step_delay_ms > 0) {
-            monitor_set_state(a->monitor_id, TS_THREAD_SLEEPING, "step %d/%d done, pacing",
+            monitor_set_state(a->monitor_id, TS_THREAD_SLEEPING, "Xong bước %d/%d, đang nghỉ",
                               step + 1, WORK_STEPS);
             if (!ts_pause_ms((uint64_t)a->step_delay_ms)) {
                 cancelled = true;
                 break;
             }
         }
-        monitor_set_state(a->monitor_id, TS_THREAD_RUNNING, "computing %d%%",
+        monitor_set_state(a->monitor_id, TS_THREAD_RUNNING, "Đang tính %d%%",
                           (step + 1) * 100 / WORK_STEPS);
     }
 
@@ -136,9 +136,9 @@ static void *worker_main(void *p)
         r->pid = ts_process_id();
         r->cancelled = cancelled;
     }
-    monitor_set_state(a->monitor_id, TS_THREAD_FINISHED, "returned sum=%llu",
+    monitor_set_state(a->monitor_id, TS_THREAD_FINISHED, "Tổng trả về %llu",
                       (unsigned long long)sum);
-    LOG_DEBUG(MOD, "finished, returning result %llu", (unsigned long long)sum);
+    LOG_DEBUG(MOD, "Hoàn tất, trả kết quả %llu", (unsigned long long)sum);
     atomic_fetch_sub(a->active, 1);
     return r; /* same as pthread_exit(r): the value is delivered to pthread_join() */
 }
@@ -171,12 +171,12 @@ static void latch_release(detach_latch_t *l)
 static void *detached_main(void *p)
 {
     detach_latch_t *l = p;
-    logger_set_thread_name("Detached");
-    monitor_set_state(l->monitor_id, TS_THREAD_RUNNING, "detached: computing");
+    logger_set_thread_name("Luồng tách");
+    monitor_set_state(l->monitor_id, TS_THREAD_RUNNING, "Luồng tách đang tính");
     uint64_t sum = 0;
     for (long k = 1; k <= l->n; k++)
         sum += (uint64_t)k;
-    monitor_set_state(l->monitor_id, TS_THREAD_FINISHED, "detached: done, signalling");
+    monitor_set_state(l->monitor_id, TS_THREAD_FINISHED, "Luồng tách đã xong, đang báo hiệu");
 
     /* Nobody can join a detached thread, so completion is reported through
      * a condition variable. */
@@ -193,26 +193,26 @@ static void run_detach_demo(thrmgr_result_t *res)
 {
     detach_latch_t *l = calloc(1, sizeof *l);
     if (l == NULL) {
-        LOG_ERROR(MOD, "detach demo: out of memory");
+        LOG_ERROR(MOD, "Không đủ bộ nhớ để minh họa luồng tách");
         return;
     }
     bool mutex_ready = pthread_mutex_init(&l->lock, NULL) == 0;
     if (!mutex_ready || pthread_cond_init(&l->done_cv, NULL) != 0) {
         if (mutex_ready)
             pthread_mutex_destroy(&l->lock);
-        LOG_ERROR(MOD, "detach demo: cannot initialise latch");
+        LOG_ERROR(MOD, "Không thể khởi tạo bộ đồng bộ cho luồng tách");
         free(l);
         return;
     }
     l->n = 1000000;
-    l->monitor_id = monitor_register("detached", "Detached");
+    l->monitor_id = monitor_register("Tách", "Luồng tách");
     atomic_init(&l->refs, 2);
     res->detach_expected = (uint64_t)l->n * (uint64_t)(l->n + 1) / 2;
 
     pthread_t tid;
     int rc = pthread_create(&tid, NULL, detached_main, l);
     if (rc != 0) {
-        LOG_ERROR(MOD, "detach demo: pthread_create failed (%d)", rc);
+        LOG_ERROR(MOD, "Không tạo được luồng tách (%d)", rc);
         atomic_store(&l->refs, 1);
         latch_release(l);
         return;
@@ -220,11 +220,11 @@ static void run_detach_demo(thrmgr_result_t *res)
     res->detach_ran = true;
     rc = pthread_detach(tid);
     if (rc != 0) {
-        LOG_ERROR(MOD, "pthread_detach failed (%d)", rc);
+        LOG_ERROR(MOD, "pthread_detach thất bại (%d)", rc);
         TS_PT_CHECK(pthread_join(tid, NULL));
         res->detach_ran = false;
     } else
-        LOG_INFO(MOD, "thread detached: it will clean up after itself, no pthread_join");
+        LOG_INFO(MOD, "Đã tách luồng, tài nguyên sẽ tự thu hồi khi luồng kết thúc");
 
     ts_lock(&l->lock);
     uint64_t deadline = ts_now_ns() + 10ULL * TS_NS_PER_SEC;
@@ -236,7 +236,7 @@ static void run_detach_demo(thrmgr_result_t *res)
         ts_deadline_after(CLOCK_REALTIME, deadline - now, &dl);
         int wrc = pthread_cond_timedwait(&l->done_cv, &l->lock, &dl);
         if (wrc != 0 && wrc != ETIMEDOUT)
-            TS_FATAL("pthread_cond_timedwait failed: %d", wrc);
+            TS_FATAL("pthread_cond_timedwait thất bại: %d", wrc);
     }
     res->detach_completed = l->done;
     res->detach_value = l->value;
@@ -268,13 +268,13 @@ static void run_process_demo(thrmgr_result_t *res)
     probe = 1;
     int fds[2];
     if (pipe(fds) != 0) {
-        LOG_ERROR(MOD, "pipe failed: errno %d", errno);
+        LOG_ERROR(MOD, "pipe thất bại: errno %d", errno);
         return;
     }
     fflush(stdout);
     pid_t pid = fork();
     if (pid < 0) {
-        LOG_ERROR(MOD, "fork failed: errno %d", errno);
+        LOG_ERROR(MOD, "fork thất bại: errno %d", errno);
         close(fds[0]);
         close(fds[1]);
         return;
@@ -305,7 +305,7 @@ static void run_process_demo(thrmgr_result_t *res)
     res->process_probe_child = child_value;
     res->process_probe_parent = probe; /* still 1: the child changed its own copy */
     res->child_pid = (long)pid;
-    LOG_INFO(MOD, "fork(): child pid %ld wrote 999 into its copy, parent still sees %ld",
+    LOG_INFO(MOD, "fork(): tiến trình con %ld ghi 999 vào bản sao, tiến trình cha vẫn thấy %ld",
              (long)pid, probe);
 #else
     res->process_supported = false;
@@ -338,8 +338,8 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
     atomic_init(&active, 0);
     atomic_init(&peak, 0);
     monitor_set_progress(0, (uint64_t)n);
-    monitor_set_status("creating %d threads with pthread_create()", n);
-    LOG_INFO(MOD, "process %ld creates %d threads", res->pid, n);
+    monitor_set_status("Đang tạo %d luồng bằng pthread_create()", n);
+    LOG_INFO(MOD, "Tiến trình %ld tạo %d luồng", res->pid, n);
 
     uint64_t t0 = ts_now_ns();
     for (int i = 0; i < n; i++) {
@@ -352,21 +352,21 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
         args[i].step_delay_ms = cfg->step_delay_ms;
         args[i].active = &active;
         args[i].peak = &peak;
-        args[i].monitor_id = monitor_register("thread", "Thread-%02d", i + 1);
+        args[i].monitor_id = monitor_register("Luồng", "Luồng-%02d", i + 1);
         int rc = pthread_create(&tids[i], NULL, worker_main, &args[i]);
         if (rc != 0) {
             info->life = THR_LIFE_FAILED;
             res->create_failures++;
-            monitor_set_state(args[i].monitor_id, TS_THREAD_ABORTED, "pthread_create error %d", rc);
-            LOG_WARN(MOD, "pthread_create failed for Thread-%02d (error %d)", i + 1, rc);
+            monitor_set_state(args[i].monitor_id, TS_THREAD_ABORTED, "pthread_create gặp lỗi %d", rc);
+            LOG_WARN(MOD, "Không tạo được luồng %02d (lỗi %d)", i + 1, rc);
             continue;
         }
         started[i] = true;
         info->life = THR_LIFE_RUNNING;
         res->created++;
     }
-    LOG_INFO(MOD, "%d threads created, %d failures; joining", res->created, res->create_failures);
-    monitor_set_status("waiting for threads with pthread_join()");
+    LOG_INFO(MOD, "Đã tạo %d luồng, %d lỗi, đang chờ thu hồi", res->created, res->create_failures);
+    monitor_set_status("Đang chờ các luồng bằng pthread_join()");
 
     bool cancelled = false;
     for (int i = 0; i < n; i++) {
@@ -416,15 +416,15 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
     free(started);
 
     if (!res->cancelled && cfg->detach_demo) {
-        monitor_set_status("pthread_detach() demonstration");
+        monitor_set_status("Minh họa tách luồng với pthread_detach()");
         run_detach_demo(res);
     }
     if (!res->cancelled && cfg->process_demo) {
-        monitor_set_status("process vs thread demonstration");
+        monitor_set_status("So sánh tiến trình và luồng");
         run_process_demo(res);
     }
-    monitor_set_status("finished");
-    LOG_INFO(MOD, "created=%d joined=%d completed=%d peak active=%d", res->created, res->joined,
+    monitor_set_status("Hoàn tất");
+    LOG_INFO(MOD, "Tạo %d, thu hồi %d, hoàn tất %d, hoạt động đồng thời cao nhất %d", res->created, res->joined,
              res->completed, res->peak_active);
     return 0;
 }
@@ -432,48 +432,48 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
 void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_report_t *rep)
 {
     char buf[64];
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "So thread yeu cau", "%d", cfg->thread_count);
-    report_kv(rep, "So vong lap moi thread", "%ld", cfg->iterations);
-    report_kv(rep, "Cong viec thread i", "sum_{k=1..n} k*i = i*n(n+1)/2");
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Số luồng yêu cầu", "%d", cfg->thread_count);
+    report_kv(rep, "Số vòng lặp mỗi luồng", "%ld", cfg->iterations);
+    report_kv(rep, "Công việc của luồng i", "sum_{k=1..n} k*i = i*n(n+1)/2");
 
-    report_header(rep, "Thong ke thread");
-    report_kv(rep, "Da tao (pthread_create)", "%d", res->created);
-    report_kv(rep, "Tao that bai", "%d", res->create_failures);
-    report_kv(rep, "Da join (pthread_join)", "%d", res->joined);
-    report_kv(rep, "Hoan thanh co ket qua", "%d", res->completed);
-    report_kv(rep, "So hoat dong dong thoi cao nhat", "%d", res->peak_active);
-    report_kv(rep, "So con hoat dong khi ket thuc", "%d", res->active_at_end);
+    report_header(rep, "Thống kê luồng");
+    report_kv(rep, "Đã tạo (pthread_create)", "%d", res->created);
+    report_kv(rep, "Tạo thất bại", "%d", res->create_failures);
+    report_kv(rep, "Đã thu hồi (pthread_join)", "%d", res->joined);
+    report_kv(rep, "Hoàn tất và có kết quả", "%d", res->completed);
+    report_kv(rep, "Số luồng hoạt động đồng thời cao nhất", "%d", res->peak_active);
+    report_kv(rep, "Số luồng còn chạy khi kết thúc", "%d", res->active_at_end);
     ts_format_duration(res->total_ns, buf, sizeof buf);
-    report_kv(rep, "Tong thoi gian (tao..join)", "%s", buf);
+    report_kv(rep, "Tổng thời gian từ tạo đến thu hồi", "%s", buf);
 
-    report_header(rep, "Ket qua tung thread (qua pthread_join)");
-    report_line(rep, RPT_TABLE_HEAD, "%-10s %-9s %20s %20s %-4s %12s", "THREAD", "STATE",
-                "RESULT", "EXPECTED", "OK", "TIME");
+    report_header(rep, "Kết quả từng luồng qua pthread_join()");
+    report_line(rep, RPT_TABLE_HEAD, "%-10s %-9s %20s %20s %-4s %12s", "LUỒNG", "TRẠNG THÁI",
+                "KẾT QUẢ", "DỰ KIẾN", "OK", "THỜI GIAN");
     for (int i = 0; i < res->thread_count; i++) {
         const thrmgr_thread_info_t *t = &res->threads[i];
         ts_format_duration(t->elapsed_ns, buf, sizeof buf);
-        report_line(rep, RPT_TABLE_ROW, "Thread-%02d  %-9s %20llu %20llu %-4s %12s",
+        report_line(rep, RPT_TABLE_ROW, "Luồng-%02d  %-9s %20llu %20llu %-4s %12s",
                     t->logical_id, thrmgr_life_name(t->life),
                     (unsigned long long)t->result_sum, (unsigned long long)t->expected_sum,
-                    t->result_received && t->result_sum == t->expected_sum ? "yes" : "no",
+                    t->result_received && t->result_sum == t->expected_sum ? "có" : "không",
                     t->result_received ? buf : "-");
     }
 
-    report_header(rep, "Tu kiem tra");
+    report_header(rep, "Tự kiểm tra");
     if (res->cancelled) {
-        report_line(rep, RPT_WARN, "Da huy: ket qua chua day du");
+        report_line(rep, RPT_WARN, "Đã hủy, kết quả chưa đầy đủ");
     } else {
         report_check(rep, res->created + res->create_failures == cfg->thread_count,
-                     "every requested thread was attempted (%d created, %d failed)",
+                     "Đã thử tạo đủ số luồng yêu cầu (%d thành công, %d thất bại)",
                      res->created, res->create_failures);
-        report_check(rep, res->joined == res->created, "tat ca thread da tao deu duoc join");
-        report_check(rep, res->active_at_end == 0, "khong con thread hoat dong sau join");
+        report_check(rep, res->joined == res->created, "Đã thu hồi mọi luồng được tạo");
+        report_check(rep, res->active_at_end == 0, "Không còn luồng hoạt động sau khi thu hồi");
         report_check(rep, res->sums_ok && res->completed == res->created,
-                     "all results correct: total %llu = expected %llu",
+                     "Tổng kết quả %llu bằng giá trị dự kiến %llu",
                      (unsigned long long)res->total_sum,
                      (unsigned long long)res->expected_total);
-        report_check(rep, res->same_pid, "tat ca thread co cung PID %ld (mot tien trinh)",
+        report_check(rep, res->same_pid, "Các luồng có cùng PID %ld (cùng tiến trình)",
                      res->pid);
     }
 
@@ -481,38 +481,32 @@ void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_re
         report_header(rep, "pthread_detach()");
         if (res->detach_ran) {
             report_check(rep, res->detach_completed && res->detach_value == res->detach_expected,
-                         "detached thread signalled completion via condition variable "
-                         "(value %llu)", (unsigned long long)res->detach_value);
-            report_line(rep, RPT_NOTE, "A detached thread cannot be joined; its resources are "
-                                       "released automatically when it ends.");
-            report_line(rep, RPT_NOTE, "The shared latch is reference counted so neither side "
-                                       "can use it after it is freed.");
+                         "Luồng tách báo hoàn tất qua biến điều kiện (giá trị %llu)", (unsigned long long)res->detach_value);
+            report_line(rep, RPT_NOTE, "Hệ thống tự thu hồi tài nguyên khi luồng tách kết thúc. Không thể gọi pthread_join() cho luồng này.");
+            report_line(rep, RPT_NOTE, "Bộ đếm tham chiếu giữ đối tượng đồng bộ tồn tại cho tới khi cả hai bên dùng xong.");
         } else {
-            report_line(rep, RPT_WARN, "khong the tao detached thread");
+            report_line(rep, RPT_WARN, "Không tạo được luồng tách");
         }
     }
 
     if (cfg->process_demo && !res->cancelled) {
-        report_header(rep, "Tien trinh va thread");
-        report_kv(rep, "Thread ghi 999, main thay", "%ld (khong gian dia chi chung)",
+        report_header(rep, "Tiến trình và luồng");
+        report_kv(rep, "Luồng ghi 999, luồng chính thấy", "%ld (không gian địa chỉ chung)",
                   res->thread_probe_after);
-        report_check(rep, res->thread_probe_after == 999, "cac thread chia se bo nho");
+        report_check(rep, res->thread_probe_after == 999, "Các luồng chia sẻ bộ nhớ");
         if (res->process_supported && res->process_ran) {
-            report_kv(rep, "PID tien trinh con (fork)", "%ld (PID cha %ld)", res->child_pid,
+            report_kv(rep, "PID tiến trình con (fork)", "%ld (PID cha %ld)", res->child_pid,
                       res->pid);
-            report_kv(rep, "Tien trinh con ghi 999, thay", "%ld", res->process_probe_child);
-            report_kv(rep, "Tien trinh cha van thay", "%ld (ban sao rieng)", res->process_probe_parent);
+            report_kv(rep, "Tiến trình con ghi 999 và thấy", "%ld", res->process_probe_child);
+            report_kv(rep, "Tiến trình cha vẫn thấy", "%ld (bản sao riêng)", res->process_probe_parent);
             report_check(rep, res->process_probe_parent == 1 && res->process_probe_child == 999,
-                         "a process has its own address space (copy after fork)");
+                         "Tiến trình có không gian địa chỉ riêng sau fork().");
         } else if (!res->process_supported) {
-            report_line(rep, RPT_WARN, "fork() is not available on this development host; "
-                                       "the process part runs on NetBSD/POSIX only.");
+            report_line(rep, RPT_WARN, "Máy này không hỗ trợ fork(). Có thể chạy phần minh họa tiến trình trên NetBSD/POSIX.");
         } else {
-            report_line(rep, RPT_WARN, "minh hoa fork() that bai (xem nhat ky)");
+            report_line(rep, RPT_WARN, "Minh họa fork() thất bại, xem nhật ký");
         }
-        report_line(rep, RPT_NOTE, "Process: own address space, own PID, created by fork(), "
-                                   "communicates through IPC (pipe).");
-        report_line(rep, RPT_NOTE, "Thread: shares code, heap and globals with its process, "
-                                   "has its own stack and registers.");
+        report_line(rep, RPT_NOTE, "Tiến trình có không gian địa chỉ và PID riêng. Ví dụ tạo tiến trình bằng fork() và trao đổi qua đường ống.");
+        report_line(rep, RPT_NOTE, "Các luồng dùng chung mã, vùng nhớ động và biến toàn cục của tiến trình. Mỗi luồng có ngăn xếp và thanh ghi riêng.");
     }
 }

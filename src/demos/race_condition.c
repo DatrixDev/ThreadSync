@@ -26,9 +26,9 @@
 
 #define MOD "Race"
 
-static const char *const MODE_NAMES[] = { "compare", "load/store (unsync)", "mutex",
-                                          "atomic RMW", "UNSAFE plain (UB)" };
-static const char *const SCENARIO_NAMES[] = { "shared counter", "inventory", "bank balance" };
+static const char *const MODE_NAMES[] = { "compare", "đọc/ghi tách rời", "mutex",
+                                          "cập nhật nguyên tử", "truy cập thường (không an toàn)" };
+static const char *const SCENARIO_NAMES[] = { "bộ đếm chung", "tồn kho", "số dư tài khoản" };
 
 const char *race_mode_name(race_mode_t mode)
 {
@@ -56,24 +56,24 @@ void race_default_config(race_config_t *cfg)
 int race_validate(const race_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->threads < 2 || cfg->threads > TS_MAX_DEMO_THREADS) {
-        snprintf(err, errlen, "threads must be in [2, %d]", TS_MAX_DEMO_THREADS);
+        snprintf(err, errlen, "Số luồng phải từ 2 đến %d", TS_MAX_DEMO_THREADS);
         return EINVAL;
     }
     if (cfg->iterations < 1 || cfg->iterations > 10000000L) {
-        snprintf(err, errlen, "iterations must be in [1, 10000000]");
+        snprintf(err, errlen, "Số vòng lặp phải từ 1 đến 10000000");
         return EINVAL;
     }
     if (cfg->yield_every < 0 || cfg->yield_every > 1000000) {
-        snprintf(err, errlen, "yield_every must be in [0, 1000000]");
+        snprintf(err, errlen, "Khoảng nhường CPU phải từ 0 đến 1000000");
         return EINVAL;
     }
     if ((int)cfg->scenario < 0 || cfg->scenario > RACE_BANK || (int)cfg->mode < 0 ||
         cfg->mode > RACE_MODE_UNSAFE_UB) {
-        snprintf(err, errlen, "unknown scenario or mode");
+        snprintf(err, errlen, "Tình huống hoặc chế độ không hợp lệ");
         return EINVAL;
     }
     if (cfg->mode == RACE_MODE_UNSAFE_UB && cfg->scenario != RACE_COUNTER) {
-        snprintf(err, errlen, "the unsafe experiment is only available for the counter");
+        snprintf(err, errlen, "Chỉ bộ đếm hỗ trợ thử nghiệm không an toàn");
         return EINVAL;
     }
     return 0;
@@ -107,7 +107,7 @@ static inline bool window_yield(const race_worker_t *w, long i)
 static void *race_worker(void *p)
 {
     race_worker_t *w = p;
-    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "waiting at start gate");
+    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Chờ tín hiệu bắt đầu");
     ts_gate_wait(w->gate); /* all racers start together: maximal overlap */
     monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "%s", race_mode_name(w->mode));
 
@@ -182,7 +182,7 @@ static void *race_worker(void *p)
                 break;
         }
     }
-    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "done");
+    monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "Xong");
     return NULL;
 }
 
@@ -194,7 +194,7 @@ static int run_one_mode(const race_config_t *cfg, race_mode_t mode, race_run_t *
     long long total_ops = (long long)n * cfg->iterations;
 
     if (mode == RACE_MODE_UNSAFE_UB) {
-        LOG_WARN(MOD, "running the UNSAFE experiment: plain variable, undefined behaviour");
+        LOG_WARN(MOD, "Thử truy cập biến thường không đồng bộ, hành vi không xác định");
         out->expected = total_ops;
         out->actual = race_unsafe_counter(n, cfg->iterations, cfg->yield_every,
                                           &out->elapsed_ms);
@@ -258,10 +258,10 @@ static int run_one_mode(const race_config_t *cfg, race_mode_t mode, race_run_t *
         w->shared_plain = &shared_plain;
         w->lock = &lock;
         w->gate = &gate;
-        w->monitor_id = monitor_register("racer", "Racer-%02d", i + 1);
+        w->monitor_id = monitor_register("Tranh chấp", "Luồng-%02d", i + 1);
         rc = pthread_create(&tids[i], NULL, race_worker, w);
         if (rc != 0) {
-            LOG_ERROR(MOD, "pthread_create failed (%d)", rc);
+            LOG_ERROR(MOD, "pthread_create thất bại (%d)", rc);
             break;
         }
         created++;
@@ -301,10 +301,10 @@ static int run_one_mode(const race_config_t *cfg, race_mode_t mode, race_run_t *
         break;
     }
     if (cfg->scenario == RACE_INVENTORY)
-        LOG_INFO(MOD, "[%s] sold %lld of %lld items, final stock %lld", race_mode_name(mode),
+        LOG_INFO(MOD, "[%s] bán %lld trên %lld sản phẩm, tồn cuối %lld", race_mode_name(mode),
                  sold, initial, final_value);
     else
-        LOG_INFO(MOD, "[%s] expected %lld, actual %lld, lost %lld", race_mode_name(mode),
+        LOG_INFO(MOD, "[%s] dự kiến %lld, thực tế %lld, mất %lld", race_mode_name(mode),
                  out->expected, out->actual, out->lost);
 
     free(workers);
@@ -342,30 +342,30 @@ int race_run(const race_config_t *cfg, race_result_t *res)
         res->count++;
     }
     res->cancelled = ts_cancel_requested();
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
     return 0;
 }
 
 void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "Tinh huong", "%s", race_scenario_name(cfg->scenario));
-    report_kv(rep, "Thread x thao tac", "%d x %ld", cfg->threads, cfg->iterations);
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Tình huống", "%s", race_scenario_name(cfg->scenario));
+    report_kv(rep, "Số luồng x thao tác", "%d x %ld", cfg->threads, cfg->iterations);
     if (cfg->yield_every > 0)
-        report_kv(rep, "Khoang tranh chap", "sched_yield() between load and store every %d ops",
+        report_kv(rep, "Khoảng tranh chấp", "Gọi sched_yield() giữa đọc và ghi mỗi %d thao tác",
                   cfg->yield_every);
     else
-        report_kv(rep, "Khoang tranh chap", "none (natural preemption only)");
+        report_kv(rep, "Khoảng tranh chấp", "Chỉ chuyển luồng theo lịch hệ thống");
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled: values are partial");
+        report_line(rep, RPT_WARN, "Đã hủy, chỉ có số liệu một phần");
 
-    report_header(rep, "Ket qua");
+    report_header(rep, "Kết quả");
     if (cfg->scenario == RACE_INVENTORY)
-        report_line(rep, RPT_TABLE_HEAD, "%-20s %10s %10s %10s %9s %10s", "MODE", "STOCK",
-                    "SOLD", "OVERSOLD", "ERROR %", "TIME ms");
+        report_line(rep, RPT_TABLE_HEAD, "%-20s %10s %10s %10s %9s %10s", "CHẾ ĐỘ", "TỒN",
+                    "ĐÃ BÁN", "BÁN DƯ", "SAI SỐ %", "THỜI GIAN ms");
     else
-        report_line(rep, RPT_TABLE_HEAD, "%-20s %14s %14s %10s %9s %10s", "MODE", "EXPECTED",
-                    "ACTUAL", "LOST", "ERROR %", "TIME ms");
+        report_line(rep, RPT_TABLE_HEAD, "%-20s %14s %14s %10s %9s %10s", "CHẾ ĐỘ", "DỰ KIẾN",
+                    "THỰC TẾ", "MẤT", "SAI SỐ %", "THỜI GIAN ms");
     for (int i = 0; i < res->count; i++) {
         const race_run_t *r = &res->runs[i];
         if (cfg->scenario == RACE_INVENTORY)
@@ -378,36 +378,31 @@ void race_report(const race_config_t *cfg, const race_result_t *res, ts_report_t
                         r->error_rate * 100.0, r->elapsed_ms);
     }
 
-    report_header(rep, "Giai thich");
+    report_header(rep, "Giải thích");
     for (int i = 0; i < res->count && !res->cancelled; i++) {
         const race_run_t *r = &res->runs[i];
         switch (r->mode) {
         case RACE_MODE_LOADSTORE:
             if (r->lost > 0)
-                report_line(rep, RPT_WARN, "load/store: %lld updates lost - race condition "
-                                           "observed", r->lost);
+                report_line(rep, RPT_WARN, "Đọc và ghi tách rời làm mất %lld lần cập nhật do tranh chấp.", r->lost);
             else
-                report_line(rep, RPT_NOTE, "load/store: no loss observed in this run (the race "
-                                           "is timing dependent; raise threads/iterations)");
+                report_line(rep, RPT_NOTE, "Lần này chưa thấy mất cập nhật. Hiện tượng phụ thuộc lịch chạy, có thể thử tăng số luồng hoặc vòng lặp.");
             break;
         case RACE_MODE_MUTEX:
-            report_check(rep, r->consistent, "mutex: result exact (%lld)", r->actual);
+            report_check(rep, r->consistent, "Dùng mutex cho kết quả đúng (%lld).", r->actual);
             break;
         case RACE_MODE_ATOMIC:
-            report_check(rep, r->consistent, "atomic RMW: result exact (%lld)", r->actual);
+            report_check(rep, r->consistent, "Cập nhật nguyên tử cho kết quả đúng (%lld).", r->actual);
             break;
         case RACE_MODE_UNSAFE_UB:
-            report_line(rep, RPT_WARN, "UNSAFE experiment: %lld lost. This is a real data race "
-                                       "(undefined behaviour): any result is possible.",
+            report_line(rep, RPT_WARN, "Thử nghiệm không an toàn mất %lld cập nhật. Tranh chấp dữ liệu gây hành vi không xác định.",
                         r->lost);
             break;
         default:
             break;
         }
     }
-    report_line(rep, RPT_NOTE, "Lost update = two threads read the same old value and both "
-                               "write old+1.");
-    report_line(rep, RPT_NOTE, "Fix 1: mutex makes read-modify-write a critical section.");
-    report_line(rep, RPT_NOTE, "Fix 2: atomic_fetch_add / compare-and-swap do it in one "
-                               "indivisible step.");
+    report_line(rep, RPT_NOTE, "Hai luồng cùng đọc giá trị cũ rồi cùng ghi giá trị cũ cộng một, khiến một lần tăng bị mất.");
+    report_line(rep, RPT_NOTE, "Cách 1: dùng mutex bảo vệ cả quá trình đọc, sửa và ghi.");
+    report_line(rep, RPT_NOTE, "Cách 2: dùng atomic_fetch_add hoặc so sánh và hoán đổi để cập nhật nguyên tử.");
 }

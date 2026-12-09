@@ -206,17 +206,17 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
 #if TS_HOST_IS_WINDOWS
     if (stat(path, &st) != 0) {
         int e = errno;
-        snprintf(err, errlen, "cannot open '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
+        snprintf(err, errlen, "Không mở được '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
         return e;
     }
     if (S_ISDIR(st.st_mode)) {
-        snprintf(err, errlen, "'%s' is a directory", path);
+        snprintf(err, errlen, "'%s' là thư mục", path);
         return EISDIR;
     }
     FILE *f = fopen(path, "rb");
     if (f == NULL) {
         int e = errno;
-        snprintf(err, errlen, "cannot open '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
+        snprintf(err, errlen, "Không mở được '%s': %s", path, ts_strerror(e, ebuf, sizeof ebuf));
         return e;
     }
 #else
@@ -233,7 +233,7 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
     if (error != 0) {
         if (fd >= 0)
             close(fd);
-        snprintf(err, errlen, "cannot read '%s' as a regular file: %s", path,
+        snprintf(err, errlen, "Không thể đọc '%s' như tệp thông thường: %s", path,
                  ts_strerror(error, ebuf, sizeof ebuf));
         return error;
     }
@@ -241,7 +241,7 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
     char *buf = malloc(64 * 1024);
     if (buf == NULL) {
         fclose(f);
-        snprintf(err, errlen, "out of memory");
+        snprintf(err, errlen, "Không đủ bộ nhớ");
         return ENOMEM;
     }
     ts_text_stats_init(stats);
@@ -255,7 +255,7 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
     int rc = 0;
     if (ferror(f)) {
         rc = EIO;
-        snprintf(err, errlen, "read error on '%s'", path);
+        snprintf(err, errlen, "Lỗi đọc '%s'", path);
     }
     free(buf);
     fclose(f);

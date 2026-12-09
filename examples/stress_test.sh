@@ -50,7 +50,7 @@ while [ "$i" -le "$ROUNDS" ]; do
     run $PROG run deadlock --strategy detect --threads 5 --rounds 4 --hold_ms 10
     run $PROG run pool --workers 8 --queue 4 --tasks 5000 --scale 1 --nonblocking yes
     run $PROG tasks --workers 8 --queue 8 --io_limit 2 --script "$SCRIPT"
-    if ! grep -q '^Final: 1000 submitted, 1000 completed, 0 failed, 0 cancelled' results/stress_last.txt; then
+    if ! grep -q '^Tổng kết: 1000 đã gửi, 1000 hoàn tất, 0 thất bại, 0 đã hủy' results/stress_last.txt; then
         cp results/stress_last.txt results/stress_failure.txt
         echo "incorrect task totals (see results/stress_failure.txt)"
         exit 1

@@ -18,19 +18,23 @@
 #include "tui.h"
 
 #include <stdlib.h>
+#include <locale.h>
 
 #define MOD "Main"
 
 static void print_version(void)
 {
-    printf("ThreadSync %s - Implementation and Visualization of Threading and\n"
-           "Synchronization Mechanisms on NetBSD (VKU System Programming project)\n",
+    printf("ThreadSync %s - Minh họa lập trình đa luồng và đồng bộ hóa trên NetBSD\nĐồ án Lập trình hệ thống VKU\n",
            TS_APP_VERSION);
-    printf("curses TUI: %s\n", tui_compiled_in() ? "compiled in" : "not compiled");
+    printf("Giao diện curses: %s\n", tui_compiled_in() ? "đã biên dịch" : "chưa biên dịch");
 }
 
 int main(int argc, char **argv)
 {
+    /* Curses interprets UTF-8 using LC_CTYPE. Keep numeric CSV output in C locale. */
+    setlocale(LC_CTYPE, "");
+    if (MB_CUR_MAX == 1)
+        setlocale(LC_CTYPE, "en_US.UTF-8");
     runtime_init(argc, argv);
 
     if (argc == 3 && strcmp(argv[1], "--internal-deadlock-child") == 0) {
@@ -56,7 +60,7 @@ int main(int argc, char **argv)
             console_level = TS_LOG_OFF;
         } else if (strcmp(a, "--log-level") == 0) {
             if (first + 1 >= argc || !logger_parse_level(argv[first + 1], &file_level)) {
-                fprintf(stderr, "--log-level expects debug, info, warn, error or off\n");
+                fprintf(stderr, "--log-level nhận debug, info, warn, error hoặc off\n");
                 return 2;
             }
             first++;
@@ -67,23 +71,23 @@ int main(int argc, char **argv)
             cli_print_usage();
             return 0;
         } else {
-            fprintf(stderr, "unknown global option '%s' (try --help)\n", a);
+            fprintf(stderr, "Tùy chọn không hợp lệ '%s' (xem --help)\n", a);
             return 2;
         }
         first++;
     }
     if (force_cli && force_tui) {
-        fprintf(stderr, "--cli and --tui are exclusive\n");
+        fprintf(stderr, "Chỉ chọn một trong hai tùy chọn --cli và --tui\n");
         return 2;
     }
 
     if (ts_ensure_dir("logs") != 0)
-        fprintf(stderr, "warning: cannot create the logs/ directory\n");
+        fprintf(stderr, "Cảnh báo: không tạo được thư mục logs/\n");
     ts_ensure_dir(TS_RESULTS_DIR);
     int lrc = logger_init(TS_LOG_FILE);
     if (lrc != 0) {
         char eb[96];
-        fprintf(stderr, "warning: cannot open %s (%s): logging to memory only\n", TS_LOG_FILE,
+        fprintf(stderr, "Không mở được %s (%s), chỉ ghi nhật ký vào bộ nhớ\n", TS_LOG_FILE,
                 ts_strerror(lrc, eb, sizeof eb));
     }
     logger_set_thread_name("Main");
@@ -91,11 +95,11 @@ int main(int argc, char **argv)
     logger_set_level(TS_LOG_SINK_FILE, file_level);
     logger_set_level(TS_LOG_SINK_CONSOLE, console_level);
     if (runtime_install_signal_handlers() != 0)
-        LOG_WARN(MOD, "signal handlers could not be installed: Ctrl+C will not be graceful");
+        LOG_WARN(MOD, "Không cài được bộ xử lý tín hiệu, Ctrl+C có thể dừng đột ngột");
 
     char os[128];
     ts_os_description(os, sizeof os);
-    LOG_INFO(MOD, "ThreadSync %s started on %s, %d CPU(s)", TS_APP_VERSION, os, ts_cpu_count());
+    LOG_INFO(MOD, "ThreadSync %s chạy trên %s, %d CPU", TS_APP_VERSION, os, ts_cpu_count());
 
     int status;
     if (first < argc) {
@@ -110,22 +114,20 @@ int main(int argc, char **argv)
             logger_set_level(TS_LOG_SINK_CONSOLE, TS_LOG_OFF); /* never write over curses */
             if (tui_run() != 0) {
                 logger_set_level(TS_LOG_SINK_CONSOLE, console_level);
-                fprintf(stderr, "The curses interface could not start (TERM='%s'); "
-                                "using the text menu.\n",
+                fprintf(stderr, "Không mở được curses (TERM='%s'), chuyển sang trình đơn văn bản.\n",
                         getenv("TERM") ? getenv("TERM") : "");
                 use_tui = false;
             }
         } else if (force_tui) {
-            fprintf(stderr, "This build has no curses TUI (built with TS_NO_CURSES); "
-                            "using the text menu.\n");
+            fprintf(stderr, "Bản này được biên dịch với TS_NO_CURSES, dùng trình đơn văn bản.\n");
         }
         if (!use_tui)
             status = cli_interactive_menu();
     }
 
     if (runtime_interrupted())
-        LOG_INFO(MOD, "stopped by signal %d after a clean shutdown", runtime_last_signal());
-    LOG_INFO(MOD, "ThreadSync exiting with status %d", status);
+        LOG_INFO(MOD, "Đã dừng an toàn sau tín hiệu %d", runtime_last_signal());
+    LOG_INFO(MOD, "ThreadSync kết thúc với mã %d", status);
     logger_shutdown();
     return status;
 }

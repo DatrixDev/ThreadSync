@@ -29,7 +29,7 @@ uint64_t ts_now_ns(void)
 {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
-        TS_FATAL("clock_gettime(CLOCK_MONOTONIC) failed: errno %d", errno);
+        TS_FATAL("clock_gettime(CLOCK_MONOTONIC) thất bại: errno %d", errno);
     return (uint64_t)ts.tv_sec * TS_NS_PER_SEC + (uint64_t)ts.tv_nsec;
 }
 
@@ -55,7 +55,7 @@ void ts_deadline_after(clockid_t clock_id, uint64_t ns_from_now, struct timespec
 {
     struct timespec now;
     if (clock_gettime(clock_id, &now) != 0)
-        TS_FATAL("clock_gettime failed: errno %d", errno);
+        TS_FATAL("clock_gettime thất bại: errno %d", errno);
     uint64_t nsec = (uint64_t)now.tv_nsec + (ns_from_now % TS_NS_PER_SEC);
     out->tv_sec = now.tv_sec + (time_t)(ns_from_now / TS_NS_PER_SEC) +
                   (time_t)(nsec / TS_NS_PER_SEC);
@@ -98,13 +98,13 @@ int ts_ensure_dir(const char *path)
 void ts_os_description(char *buf, size_t len)
 {
 #if TS_HOST_IS_WINDOWS
-    snprintf(buf, len, "Windows (development host, MinGW-w64/winpthreads)");
+    snprintf(buf, len, "Windows (máy phát triển, MinGW-w64/winpthreads)");
 #else
     struct utsname u;
     if (uname(&u) == 0)
         snprintf(buf, len, "%s %s %s", u.sysname, u.release, u.machine);
     else
-        snprintf(buf, len, "unknown (uname failed)");
+        snprintf(buf, len, "không xác định (uname thất bại)");
 #endif
 }
 
@@ -112,11 +112,11 @@ const char *ts_strerror(int err, char *buf, size_t len)
 {
 #if TS_HOST_IS_WINDOWS
     if (strerror_s(buf, len, err) != 0)
-        snprintf(buf, len, "error %d", err);
+        snprintf(buf, len, "lỗi %d", err);
 #else
     /* XSI-compliant strerror_r (int return) with _POSIX_C_SOURCE=200809L. */
     if (strerror_r(err, buf, len) != 0)
-        snprintf(buf, len, "error %d", err);
+        snprintf(buf, len, "lỗi %d", err);
 #endif
     return buf;
 }
@@ -151,7 +151,7 @@ void ts_timestamp_for_file(char *buf, size_t len)
     time_t now = time(NULL);
     struct tm tmv;
     if (localtime_r(&now, &tmv) == NULL) {
-        ts_strlcpy(buf, "unknown", len);
+        ts_strlcpy(buf, "không xác định", len);
         return;
     }
     snprintf(buf, len, "%04d%02d%02d_%02d%02d%02d", tmv.tm_year + 1900, tmv.tm_mon + 1,

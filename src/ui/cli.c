@@ -33,26 +33,26 @@ enum { EXIT_OK = 0, EXIT_CHECK_FAILED = 1, EXIT_USAGE = 2, EXIT_RUNTIME = 3 };
 
 void cli_print_usage(void)
 {
-    printf("ThreadSync %s - Threading and Synchronization on NetBSD\n\n", TS_APP_VERSION);
-    printf("Usage: threadsync [global options] [command] [command options]\n\n");
-    printf("Commands:\n");
-    printf("  (none)                 curses TUI when stdout is a terminal, else the menu\n");
-    printf("  list                   list the 14 modules and their parameters\n");
-    printf("  run <module> [--k v]   run one module (number or name) and print its report\n");
+    printf("ThreadSync %s - Lập trình đa luồng và đồng bộ hóa trên NetBSD\n\n", TS_APP_VERSION);
+    printf("Cú pháp: threadsync [tùy chọn chung] [lệnh] [tùy chọn của lệnh]\n\n");
+    printf("Các lệnh:\n");
+    printf("  (để trống)             mở giao diện curses trong terminal hoặc trình đơn văn bản\n");
+    printf("  list                   liệt kê 14 mục và tham số\n");
+    printf("  run <module> [--k v]   chạy theo số hoặc tên và in báo cáo\n");
     printf("  tasks [--workers N] [--queue N] [--io_limit N] [--max_tasks N] [--script FILE]\n");
-    printf("                         Concurrent Task Processing System shell\n");
+    printf("                         mở hệ thống xử lý tác vụ tương tác\n");
     printf("  benchmark [--quick|--full] [--runs N] [--threads 1,2,4,8]\n");
     printf("            [--suites all|compute|sync|pool|prodcons] [--csv FILE | --no-csv]\n");
-    printf("  sysinfo                system information and POSIX checks\n");
+    printf("  sysinfo                xem hệ thống và kiểm tra POSIX\n");
     printf("  logs [--lines N] [--level debug|info|warn|error]\n");
-    printf("  help [module]          this text, or the parameters of one module\n\n");
-    printf("Global options:\n");
-    printf("  --cli                  interactive numbered menu (no curses)\n");
-    printf("  --tui                  force the curses interface\n");
-    printf("  --log-level LEVEL      file log level (default info)\n");
-    printf("  --verbose | --quiet    console log level debug | off (CLI only)\n");
+    printf("  help [module]          xem trợ giúp chung hoặc tham số của một mục\n\n");
+    printf("Tùy chọn chung:\n");
+    printf("  --cli                  mở trình đơn văn bản theo số\n");
+    printf("  --tui                  mở giao diện curses\n");
+    printf("  --log-level LEVEL      mức ghi tệp nhật ký (mặc định info)\n");
+    printf("  --verbose | --quiet    đặt mức nhật ký trên CLI thành debug hoặc off\n");
     printf("  --version | --help\n\n");
-    printf("Examples:\n");
+    printf("Ví dụ:\n");
     printf("  threadsync run race --mode compare --threads 8\n");
     printf("  threadsync run deadlock --strategy detect\n");
     printf("  threadsync tasks --workers 4 --script examples/tasks_demo.txt\n");
@@ -65,10 +65,10 @@ static void print_module_help(const ts_module_t *m)
     for (const char *const *d = m->description; d != NULL && *d != NULL; d++)
         printf("   %s\n", *d);
     if (m->param_count == 0) {
-        printf("   (no parameters)\n");
+        printf("   (không có tham số)\n");
         return;
     }
-    printf("   Parameters:\n");
+    printf("   Tham số:\n");
     for (int i = 0; i < m->param_count; i++) {
         const ts_param_def_t *p = &m->params[i];
         char range[200];
@@ -88,7 +88,7 @@ static void print_module_help(const ts_module_t *m)
         char dv[48];
         modules_default_values(m, &def);
         modules_format_value(m, i, &def, dv, sizeof dv);
-        printf("     --%-12s %-28s [%s] default %s\n", p->key, p->label, range, dv);
+        printf("     --%-12s %-28s [%s] mặc định %s\n", p->key, p->label, range, dv);
         if (p->help != NULL && p->help[0] != '\0')
             printf("     %-14s %s\n", "", p->help);
     }
@@ -98,11 +98,11 @@ static int cmd_list(void)
 {
     int n;
     const ts_module_t *mods = modules_all(&n);
-    printf("ThreadSync modules (run with: threadsync run <number|name> [--param value]):\n\n");
+    printf("Danh sách chức năng (chạy bằng threadsync run <số hoặc tên> [--tham_số giá_trị]):\n\n");
     for (int i = 0; i < n; i++)
         printf("  %2d  %-10s %-36s %s\n", mods[i].number, mods[i].key, mods[i].title,
                mods[i].summary);
-    printf("\nUse 'threadsync help <module>' to see the parameters of a module.\n");
+    printf("\nDùng 'threadsync help <module>' để xem tham số.\n");
     return EXIT_OK;
 }
 
@@ -111,7 +111,7 @@ static int run_and_print(const ts_module_t *m, const ts_param_values_t *values)
     ts_report_t *rep = calloc(1, sizeof *rep);
     if (rep == NULL)
         return EXIT_RUNTIME;
-    printf("Running %d. %s ... (Ctrl+C cancels safely)\n", m->number, m->title);
+    printf("Đang chạy %d. %s ... (Ctrl+C để hủy an toàn)\n", m->number, m->title);
     fflush(stdout);
     int rc = modules_execute(m, values, rep);
     report_print(rep, stdout);
@@ -127,22 +127,22 @@ static int cmd_run(int argc, char **argv, int first)
     char err[200];
     ts_options_t opts;
     if (first >= argc) {
-        fprintf(stderr, "usage: threadsync run <module> [--param value ...]\n");
+        fprintf(stderr, "Cú pháp: threadsync run <module> [--tham_số giá_trị ...]\n");
         return EXIT_USAGE;
     }
     const ts_module_t *m = modules_find(argv[first]);
     if (m == NULL) {
-        fprintf(stderr, "unknown module '%s' (see 'threadsync list')\n", argv[first]);
+        fprintf(stderr, "Không có mô-đun '%s' (xem 'threadsync list')\n", argv[first]);
         return EXIT_USAGE;
     }
     if (options_parse(argc, argv, first + 1, &opts, err, sizeof err) != 0 ||
         opts.positional_count > 0) {
-        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "unexpected argument" : err);
+        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "Đối số ngoài dự kiến" : err);
         return EXIT_USAGE;
     }
     ts_param_values_t values;
     if (modules_values_from_options(m, &opts, &values, err, sizeof err) != 0) {
-        fprintf(stderr, "%s\n(see 'threadsync help %s')\n", err, m->key);
+        fprintf(stderr, "%s\n(xem 'threadsync help %s')\n", err, m->key);
         return EXIT_USAGE;
     }
     return run_and_print(m, &values);
@@ -187,10 +187,10 @@ static int task_session(const taskmgr_config_t *cfg, const char *script)
     taskmgr_t *tm = NULL;
     int rc = taskmgr_create(&tm, cfg);
     if (rc != 0) {
-        fprintf(stderr, "cannot start the task system (error %d)\n", rc);
+        fprintf(stderr, "Không khởi động được hệ thống tác vụ (lỗi %d)\n", rc);
         return EXIT_RUNTIME;
     }
-    printf("Task system: %d workers, queue %d, I/O limit %d, registry %zu tasks\n", cfg->workers,
+    printf("Hệ thống tác vụ: %d luồng, hàng đợi %d, giới hạn I/O %d, sức chứa %zu tác vụ\n", cfg->workers,
            cfg->queue_capacity, cfg->io_limit, cfg->max_tasks);
     int status = EXIT_OK;
     if (script != NULL) {
@@ -198,17 +198,17 @@ static int task_session(const taskmgr_config_t *cfg, const char *script)
         if (errors < 0)
             status = EXIT_USAGE;
         else if (errors > 0) {
-            printf("script finished with %d failing command(s)\n", errors);
+            printf("Tệp lệnh có %d lệnh thất bại\n", errors);
             status = EXIT_CHECK_FAILED;
         }
     } else {
         tshell_interactive(tm);
     }
-    printf("Shutting down: finishing accepted tasks...\n");
+    printf("Đang dừng và hoàn tất các tác vụ đã nhận...\n");
     taskmgr_drain(tm);
     taskmgr_stats_t st;
     taskmgr_get_stats(tm, &st);
-    printf("Final: %llu submitted, %llu completed, %llu failed, %llu cancelled\n",
+    printf("Tổng kết: %llu đã gửi, %llu hoàn tất, %llu thất bại, %llu đã hủy\n",
            (unsigned long long)st.submitted, (unsigned long long)st.completed,
            (unsigned long long)st.failed, (unsigned long long)st.cancelled);
     taskmgr_destroy(tm);
@@ -222,7 +222,7 @@ static int cmd_tasks(int argc, char **argv, int first)
     taskmgr_config_t cfg;
     if (options_parse(argc, argv, first, &opts, err, sizeof err) != 0 ||
         opts.positional_count > 0) {
-        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "unexpected argument" : err);
+        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "Đối số ngoài dự kiến" : err);
         return EXIT_USAGE;
     }
     const char *script = options_get(&opts, "script");
@@ -242,13 +242,13 @@ static int cmd_benchmark(int argc, char **argv, int first)
     long v;
     if (options_parse(argc, argv, first, &opts, err, sizeof err) != 0 ||
         opts.positional_count > 0) {
-        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "unexpected argument" : err);
+        fprintf(stderr, "%s\n", opts.positional_count > 0 ? "Đối số ngoài dự kiến" : err);
         return EXIT_USAGE;
     }
     bool full = options_flag(&opts, "full");
     bool quick = options_flag(&opts, "quick");
     if (full && quick) {
-        fprintf(stderr, "--quick and --full are exclusive\n");
+        fprintf(stderr, "Chỉ chọn một trong hai tùy chọn --quick và --full\n");
         return EXIT_USAGE;
     }
     bench_default_config(&cfg, !full);
@@ -285,7 +285,7 @@ static int cmd_benchmark(int argc, char **argv, int first)
                 if (ts_str_ieq(ts_trim(tok), S[i].name))
                     bits = S[i].bits;
             if (bits == 0) {
-                snprintf(err, sizeof err, "unknown suite '%s'", tok);
+                snprintf(err, sizeof err, "Nhóm phép đo không hợp lệ '%s'", tok);
                 goto usage;
             }
             cfg.suites |= bits;
@@ -307,12 +307,11 @@ static int cmd_benchmark(int argc, char **argv, int first)
         free(rep);
         return EXIT_RUNTIME;
     }
-    printf("Running benchmark (%s preset, %d runs + %d warm-up); this may take a while, "
-           "Ctrl+C stops it...\n", full ? "full" : "quick", cfg.runs, cfg.warmup);
+    printf("Đang đo hiệu năng (cấu hình %s, %d lần đo + %d lần khởi động). Nhấn Ctrl+C để dừng.\n", full ? "full" : "quick", cfg.runs, cfg.warmup);
     fflush(stdout);
     ts_clear_cancel();
     int rc = bench_run(&cfg, res);
-    report_init(rep, "12. Performance Benchmark");
+    report_init(rep, "12. Đo hiệu năng");
     if (rc == 0)
         bench_report(&cfg, res, rep);
     report_print(rep, stdout);
@@ -344,7 +343,7 @@ int cli_dispatch(int argc, char **argv, int first)
         if (first + 1 < argc) {
             const ts_module_t *m = modules_find(argv[first + 1]);
             if (m == NULL) {
-                fprintf(stderr, "unknown module '%s'\n", argv[first + 1]);
+                fprintf(stderr, "Không có mô-đun '%s'\n", argv[first + 1]);
                 return EXIT_USAGE;
             }
             print_module_help(m);
@@ -353,7 +352,7 @@ int cli_dispatch(int argc, char **argv, int first)
         cli_print_usage();
         return EXIT_OK;
     }
-    fprintf(stderr, "unknown command '%s'\n\n", cmd);
+    fprintf(stderr, "Lệnh không hợp lệ '%s'\n\n", cmd);
     cli_print_usage();
     return EXIT_USAGE;
 }
@@ -379,7 +378,7 @@ static bool read_line(const char *prompt, char *buf, size_t len)
             int c;
             while ((c = getchar()) != '\n' && c != EOF) {
             }
-            printf("input too long\n");
+            printf("Dữ liệu nhập quá dài\n");
             continue;
         }
         buf[strcspn(buf, "\r\n")] = '\0';
@@ -421,12 +420,12 @@ int cli_interactive_menu(void)
     int n;
     const ts_module_t *mods = modules_all(&n);
     for (;;) {
-        printf("\n==== ThreadSync %s - Threading and Synchronization on NetBSD ====\n",
+        printf("\n==== ThreadSync %s - Đa luồng và đồng bộ hóa trên NetBSD ====\n",
                TS_APP_VERSION);
         for (int i = 0; i < n; i++)
             printf("  %2d. %-36s %s\n", mods[i].number, mods[i].title, mods[i].summary);
-        printf("   0. Exit\n");
-        if (!read_line("Select a module: ", line, sizeof line))
+        printf("   0. Thoát\n");
+        if (!read_line("Chọn chức năng: ", line, sizeof line))
             break;
         char *t = ts_trim(line);
         if (t[0] == '\0')
@@ -435,14 +434,14 @@ int cli_interactive_menu(void)
             break;
         const ts_module_t *m = modules_find(t);
         if (m == NULL) {
-            printf("invalid choice '%s'\n", t);
+            printf("Lựa chọn '%s' không hợp lệ\n", t);
             continue;
         }
         ts_param_values_t values;
         modules_default_values(m, &values);
         print_module_help(m);
         if (m->param_count > 0) {
-            if (!read_line("Run with defaults? [Y/n/e=edit]: ", line, sizeof line))
+            if (!read_line("Chạy với mặc định? [Y = có / n = không / e = sửa]: ", line, sizeof line))
                 break;
             t = ts_trim(line);
             if (ts_str_ieq(t, "n"))
@@ -451,7 +450,7 @@ int cli_interactive_menu(void)
                 break;
         }
         if (m->kind == TS_MODULE_TASK_SYSTEM) {
-            if (!read_line("Interactive shell (s) or automatic demo (d)? [s]: ", line,
+            if (!read_line("Nhập lệnh (s) hay chạy minh họa tự động (d)? [s]: ", line,
                            sizeof line))
                 break;
             if (!ts_str_ieq(ts_trim(line), "d")) {
@@ -463,12 +462,12 @@ int cli_interactive_menu(void)
         }
         run_and_print(m, &values);
         if (runtime_interrupted()) {
-            printf("(run cancelled with Ctrl+C - back to the menu)\n");
+            printf("Đã hủy bằng Ctrl+C, quay lại trình đơn.\n");
             runtime_clear_interrupt();
         }
-        if (!read_line("Press Enter to return to the menu...", line, sizeof line))
+        if (!read_line("Nhấn Enter để quay lại trình đơn...", line, sizeof line))
             break;
     }
-    printf("Bye.\n");
+    printf("Đã thoát.\n");
     return EXIT_OK;
 }

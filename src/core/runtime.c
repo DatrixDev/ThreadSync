@@ -16,7 +16,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "signal handler requires lock-free int");
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Xử lý tín hiệu yêu cầu kiểu int nguyên tử không dùng khóa");
 static atomic_int g_signal_flag = 0;
 static atomic_int g_signal_number = 0;
 static atomic_bool           g_cancel = false;

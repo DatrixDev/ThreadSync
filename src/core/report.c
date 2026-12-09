@@ -85,9 +85,9 @@ void report_print(const ts_report_t *rep, FILE *out)
         switch (l->style) {
         case RPT_HEADER:     fprintf(out, "\n-- %s --\n", l->text); break;
         case RPT_KV:         fprintf(out, "  %-30s : %s\n", l->key, l->text); break;
-        case RPT_GOOD:       fprintf(out, "  [PASS] %s\n", l->text); break;
-        case RPT_BAD:        fprintf(out, "  [FAIL] %s\n", l->text); break;
-        case RPT_WARN:       fprintf(out, "  [WARN] %s\n", l->text); break;
+        case RPT_GOOD:       fprintf(out, "  [ĐẠT] %s\n", l->text); break;
+        case RPT_BAD:        fprintf(out, "  [LỖI] %s\n", l->text); break;
+        case RPT_WARN:       fprintf(out, "  [LƯU Ý] %s\n", l->text); break;
         case RPT_NOTE:       fprintf(out, "  * %s\n", l->text); break;
         case RPT_TABLE_HEAD: fprintf(out, "  %s\n", l->text); break;
         case RPT_TABLE_ROW:  fprintf(out, "  %s\n", l->text); break;
@@ -97,8 +97,8 @@ void report_print(const ts_report_t *rep, FILE *out)
         }
     }
     if (rep->truncated)
-        fprintf(out, "  ... (bao cao bi cat)\n");
-    fprintf(out, "\nTu kiem tra: %d dat, %d khong dat\n", rep->checks_passed,
+        fprintf(out, "  ... (báo cáo bị cắt)\n");
+    fprintf(out, "\nTự kiểm tra: %d đạt, %d không đạt\n", rep->checks_passed,
             rep->checks_failed);
     fflush(out);
 }

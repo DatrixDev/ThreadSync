@@ -1,6 +1,6 @@
 # ThreadSync
 
-?? ?n C11, POSIX threads v? curses c?a VKU. M?c ti?u l? NetBSD 10.1.
+Đồ án Lập trình hệ thống tại VKU, minh họa đa luồng và đồng bộ hóa bằng C11, POSIX Threads và curses trên NetBSD 10.1.
 
 ```sh
 sh scripts/check_netbsd_env.sh
@@ -10,4 +10,6 @@ sh examples/stress_test.sh 10
 ./threadsync
 ```
 
-C?c target g?m all, run, cli, debug, tests, test, benchmark, clean, distclean v? help. Xem docs/BUILD_GUIDE.md, docs/USER_GUIDE.md v? docs/CODE_REVIEW_REPORT.md.
+Giao diện dùng tiếng Việt có dấu. Trong terminal UTF-8, chạy `./threadsync`, dùng ↑/↓ để chọn, Enter để mở, `r` để chạy và `q` để quay lại. Có thể chạy `./threadsync help` để xem cú pháp dòng lệnh.
+
+Các đích build gồm all, run, cli, debug, tests, test, benchmark, clean, distclean và help. Xem [hướng dẫn build](docs/BUILD_GUIDE.md), [hướng dẫn sử dụng](docs/USER_GUIDE.md) và [báo cáo rà soát](docs/CODE_REVIEW_REPORT.md).

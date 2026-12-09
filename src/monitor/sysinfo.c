@@ -37,7 +37,7 @@ static bool check_monotonic(char *msg, size_t len)
 {
     struct timespec res, a, b;
     if (clock_gettime(CLOCK_MONOTONIC, &a) != 0) {
-        snprintf(msg, len, "clock_gettime(CLOCK_MONOTONIC) failed (errno %d)", errno);
+        snprintf(msg, len, "clock_gettime(CLOCK_MONOTONIC) thất bại (errno %d)", errno);
         return false;
     }
     bool monotonic = true;
@@ -48,8 +48,7 @@ static bool check_monotonic(char *msg, size_t len)
         a = b;
     }
     long res_ns = clock_getres(CLOCK_MONOTONIC, &res) == 0 ? (long)res.tv_nsec : -1;
-    snprintf(msg, len, "CLOCK_MONOTONIC works, never went backwards in 2000 reads, "
-                       "resolution %ld ns", res_ns);
+    snprintf(msg, len, "CLOCK_MONOTONIC không lùi qua 2000 lần đọc, độ phân giải %ld ns", res_ns);
     return monotonic;
 }
 
@@ -59,7 +58,7 @@ static bool check_cond_timedwait(char *msg, size_t len)
     pthread_cond_t cv;
     clockid_t clk;
     if (ts_cond_init_clock(&cv, &clk) != 0) {
-        snprintf(msg, len, "pthread_cond_init failed");
+        snprintf(msg, len, "pthread_cond_init thất bại");
         return false;
     }
     uint64_t t0 = ts_now_ns();
@@ -69,9 +68,9 @@ static bool check_cond_timedwait(char *msg, size_t len)
     double ms = ts_ns_to_ms(ts_now_ns() - t0);
     pthread_cond_destroy(&cv);
     pthread_mutex_destroy(&m);
-    snprintf(msg, len, "pthread_cond_timedwait(30 ms) -> %s after %.1f ms, clock %s",
-             rc == ETIMEDOUT ? "ETIMEDOUT" : "other", ms,
-             clk == CLOCK_MONOTONIC ? "MONOTONIC (condattr_setclock)" : "REALTIME (fallback)");
+    snprintf(msg, len, "pthread_cond_timedwait(30 ms) trả %s sau %.1f ms, đồng hồ %s",
+             rc == ETIMEDOUT ? "ETIMEDOUT" : "giá trị khác", ms,
+             clk == CLOCK_MONOTONIC ? "MONOTONIC (condattr_setclock)" : "REALTIME (dự phòng)");
     return rc == ETIMEDOUT && ms >= 25.0;
 }
 
@@ -79,7 +78,7 @@ static bool check_rwlock(char *msg, size_t len)
 {
     pthread_rwlock_t rw;
     if (pthread_rwlock_init(&rw, NULL) != 0) {
-        snprintf(msg, len, "pthread_rwlock_init failed");
+        snprintf(msg, len, "pthread_rwlock_init thất bại");
         return false;
     }
     int r1 = pthread_rwlock_rdlock(&rw);
@@ -93,10 +92,9 @@ static bool check_rwlock(char *msg, size_t len)
     if (w2 == 0)
         pthread_rwlock_unlock(&rw);
     pthread_rwlock_destroy(&rw);
-    snprintf(msg, len, "rwlock: 2 readers together %s, writer refused while read-locked (%s), "
-                       "writer ok when free %s",
-             r2 == 0 ? "ok" : "FAILED", w == EBUSY ? "EBUSY" : "unexpected",
-             w2 == 0 ? "ok" : "FAILED");
+    snprintf(msg, len, "Khóa đọc/ghi: hai luồng cùng đọc %s, chặn ghi khi đang đọc (%s), ghi khi khóa rảnh %s",
+             r2 == 0 ? "ok" : "THẤT BẠI", w == EBUSY ? "EBUSY" : "ngoài dự kiến",
+             w2 == 0 ? "ok" : "THẤT BẠI");
     return r1 == 0 && r2 == 0 && w == EBUSY && w2 == 0;
 }
 
@@ -125,8 +123,8 @@ static bool check_timedlock(char *msg, size_t len)
     ts_unlock(&m); /* unlocked by its owner, the main thread */
     pthread_mutex_destroy(&m);
     int r = (int)(intptr_t)ret;
-    snprintf(msg, len, "pthread_mutex_timedlock on a held mutex -> %s after %.1f ms",
-             r == ETIMEDOUT ? "ETIMEDOUT" : "unexpected", ms);
+    snprintf(msg, len, "pthread_mutex_timedlock trên khóa đang giữ trả %s sau %.1f ms",
+             r == ETIMEDOUT ? "ETIMEDOUT" : "ngoài dự kiến", ms);
     return rc == 0 && r == ETIMEDOUT;
 }
 
@@ -135,13 +133,13 @@ static bool check_errorcheck(char *msg, size_t len)
     pthread_mutexattr_t a;
     pthread_mutex_t m;
     if (pthread_mutexattr_init(&a) != 0) {
-        snprintf(msg, len, "mutex attributes unavailable");
+        snprintf(msg, len, "Không lấy được thuộc tính mutex");
         return false;
     }
     int type_rc = pthread_mutexattr_settype(&a, PTHREAD_MUTEX_ERRORCHECK);
     if (type_rc != 0 || pthread_mutex_init(&m, &a) != 0) {
         pthread_mutexattr_destroy(&a);
-        snprintf(msg, len, "ERRORCHECK mutex unavailable");
+        snprintf(msg, len, "Không hỗ trợ mutex ERRORCHECK");
         return false;
     }
     pthread_mutexattr_destroy(&a);
@@ -149,8 +147,8 @@ static bool check_errorcheck(char *msg, size_t len)
     int relock = pthread_mutex_lock(&m); /* same owner again: EDEADLK, no hang */
     ts_unlock(&m);
     pthread_mutex_destroy(&m);
-    snprintf(msg, len, "ERRORCHECK mutex relocked by its owner -> %s (instead of hanging)",
-             relock == EDEADLK ? "EDEADLK" : "unexpected");
+    snprintf(msg, len, "Chủ sở hữu khóa lại mutex ERRORCHECK, nhận %s",
+             relock == EDEADLK ? "EDEADLK" : "ngoài dự kiến");
     return type_rc == 0 && relock == EDEADLK;
 }
 
@@ -172,7 +170,7 @@ static bool check_thread_cost(char *msg, size_t len)
         }
     }
     double us = ts_ns_to_us(ts_now_ns() - t0) / (ok ? ok : 1);
-    snprintf(msg, len, "%d/%d threads created and joined, average %.1f us per create+join", ok,
+    snprintf(msg, len, "Đã tạo và thu hồi %d/%d luồng, trung bình %.1f µs mỗi lần tạo và thu hồi", ok,
              N, us);
     return ok == N;
 }
@@ -181,28 +179,28 @@ void sysinfo_report(ts_report_t *rep)
 {
     char buf[160];
 
-    report_header(rep, "Ung dung");
-    feature(rep, "Version", TS_APP_VERSION);
-    feature(rep, "Built", __DATE__ " " __TIME__);
+    report_header(rep, "Ứng dụng");
+    feature(rep, "Phiên bản", TS_APP_VERSION);
+    feature(rep, "Thời điểm biên dịch", __DATE__ " " __TIME__);
 #if defined(__VERSION__)
-    feature(rep, "Compiler", __VERSION__);
+    feature(rep, "Trình biên dịch", __VERSION__);
 #endif
-    report_kv(rep, "Chuan C (__STDC_VERSION__)", "%ld", (long)__STDC_VERSION__);
+    report_kv(rep, "Chuẩn C (__STDC_VERSION__)", "%ld", (long)__STDC_VERSION__);
 #if defined(TS_DEBUG_BUILD)
-    feature(rep, "Build type", "debug (-O0 -g)");
+    feature(rep, "Kiểu biên dịch", "Gỡ lỗi (-O0 -g)");
 #else
-    feature(rep, "Build type", "release");
+    feature(rep, "Kiểu biên dịch", "Phát hành");
 #endif
-    feature(rep, "Curses TUI", tui_compiled_in() ? "compiled in" : "not compiled (TS_NO_CURSES)");
-    feature(rep, "fork()/exec process demos", TS_HAVE_FORK ? "available" : "not on this host");
+    feature(rep, "Giao diện curses", tui_compiled_in() ? "đã biên dịch" : "Đã tắt khi biên dịch (TS_NO_CURSES)");
+    feature(rep, "Minh họa tiến trình bằng fork()/exec", TS_HAVE_FORK ? "có hỗ trợ" : "máy này chưa hỗ trợ");
 
-    report_header(rep, "He dieu hanh");
+    report_header(rep, "Hệ điều hành");
     ts_os_description(buf, sizeof buf);
-    feature(rep, "System (uname)", buf);
-    report_kv(rep, "So CPU hoat dong", "%d", ts_cpu_count());
-    report_kv(rep, "ID tien trinh", "%ld", ts_process_id());
+    feature(rep, "Hệ thống (uname)", buf);
+    report_kv(rep, "Số CPU hoạt động", "%d", ts_cpu_count());
+    report_kv(rep, "Mã tiến trình", "%ld", ts_process_id());
 #if TS_HOST_IS_WINDOWS
-    report_line(rep, RPT_WARN, "Development host (Windows/MinGW): the target system is NetBSD.");
+    report_line(rep, RPT_WARN, "Đang chạy trên Windows/MinGW. Hệ điều hành mục tiêu là NetBSD.");
 #endif
 #if defined(__NetBSD_Version__)
     report_kv(rep, "__NetBSD_Version__", "%ld", (long)__NetBSD_Version__);
@@ -213,48 +211,47 @@ void sysinfo_report(ts_report_t *rep)
         pthread_attr_getstacksize(&attr, &stack);
         pthread_attr_destroy(&attr);
     }
-    report_kv(rep, "Kich thuoc stack mac dinh", "%zu KB", stack / 1024);
+    report_kv(rep, "Kích thước ngăn xếp mặc định", "%zu KB", stack / 1024);
 
-    report_header(rep, "Cac macro POSIX (<unistd.h>)");
+    report_header(rep, "Các macro POSIX trong <unistd.h>");
 #if defined(_POSIX_VERSION)
     report_kv(rep, "_POSIX_VERSION", "%ld", (long)_POSIX_VERSION);
 #else
-    feature(rep, "_POSIX_VERSION", "not defined");
+    feature(rep, "_POSIX_VERSION", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_THREADS)
     feature(rep, "_POSIX_THREADS", STR(_POSIX_THREADS));
 #else
-    feature(rep, "_POSIX_THREADS", "not defined");
+    feature(rep, "_POSIX_THREADS", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_SEMAPHORES)
     feature(rep, "_POSIX_SEMAPHORES", STR(_POSIX_SEMAPHORES));
 #else
-    feature(rep, "_POSIX_SEMAPHORES", "not defined");
+    feature(rep, "_POSIX_SEMAPHORES", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_TIMEOUTS)
     feature(rep, "_POSIX_TIMEOUTS", STR(_POSIX_TIMEOUTS));
 #else
-    feature(rep, "_POSIX_TIMEOUTS", "not defined");
+    feature(rep, "_POSIX_TIMEOUTS", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_READER_WRITER_LOCKS)
     feature(rep, "_POSIX_READER_WRITER_LOCKS", STR(_POSIX_READER_WRITER_LOCKS));
 #else
-    feature(rep, "_POSIX_READER_WRITER_LOCKS", "not defined");
+    feature(rep, "_POSIX_READER_WRITER_LOCKS", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_MONOTONIC_CLOCK)
     feature(rep, "_POSIX_MONOTONIC_CLOCK", STR(_POSIX_MONOTONIC_CLOCK));
 #else
-    feature(rep, "_POSIX_MONOTONIC_CLOCK", "not defined");
+    feature(rep, "_POSIX_MONOTONIC_CLOCK", "chưa định nghĩa");
 #endif
 #if defined(_POSIX_CLOCK_SELECTION)
     feature(rep, "_POSIX_CLOCK_SELECTION", STR(_POSIX_CLOCK_SELECTION));
 #else
-    feature(rep, "_POSIX_CLOCK_SELECTION", "not defined");
+    feature(rep, "_POSIX_CLOCK_SELECTION", "chưa định nghĩa");
 #endif
-    report_line(rep, RPT_NOTE, "A macro that is 'not defined' does not prove the feature is "
-                               "missing: the live checks below are what counts.");
+    report_line(rep, RPT_NOTE, "Khi thiếu macro, hãy dùng các phép kiểm tra trực tiếp dưới đây để xác định khả năng hỗ trợ.");
 
-    report_header(rep, "Kiem tra cac chuc nang ThreadSync su dung");
+    report_header(rep, "Kiểm tra các chức năng ThreadSync sử dụng");
     struct {
         bool (*fn)(char *, size_t);
     } checks[] = { { check_monotonic }, { check_cond_timedwait }, { check_rwlock },
@@ -264,9 +261,9 @@ void sysinfo_report(ts_report_t *rep)
         report_check(rep, ok, "%s", buf);
     }
     bool sem_ok = semdemo_self_test(buf, sizeof buf) == 0;
-    report_check(rep, sem_ok, "unnamed semaphore: %s", buf);
+    report_check(rep, sem_ok, "Semaphore vô danh: %s", buf);
     const char *lp = logger_file_path();
-    report_check(rep, lp != NULL, "log file: %s", lp ? lp : "not open (memory only)");
-    LOG_INFO(MOD, "system information collected (%d checks passed, %d failed)",
+    report_check(rep, lp != NULL, "Tệp nhật ký: %s", lp ? lp : "chỉ ghi vào bộ nhớ");
+    LOG_INFO(MOD, "Đã thu thập thông tin hệ thống (%d đạt, %d lỗi)",
              rep->checks_passed, rep->checks_failed);
 }

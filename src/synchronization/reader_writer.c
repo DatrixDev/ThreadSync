@@ -53,20 +53,20 @@ int rw_validate(const rw_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->readers < 0 || cfg->readers > 32 || cfg->writers < 0 || cfg->writers > 16 ||
         cfg->readers + cfg->writers < 1) {
-        snprintf(err, errlen, "readers in [0,32], writers in [0,16], at least one thread");
+        snprintf(err, errlen, "Cần 0..32 luồng đọc và 0..16 luồng ghi, tổng ít nhất một luồng");
         return EINVAL;
     }
     if (cfg->ops < 1 || cfg->ops > 100000) {
-        snprintf(err, errlen, "operations must be in [1, 100000]");
+        snprintf(err, errlen, "Số thao tác phải từ 1 đến 100000");
         return EINVAL;
     }
     if (cfg->read_us < 0 || cfg->read_us > 1000000 || cfg->write_us < 0 ||
         cfg->write_us > 1000000 || cfg->think_us < 0 || cfg->think_us > 1000000) {
-        snprintf(err, errlen, "durations must be in [0, 1000000] us");
+        snprintf(err, errlen, "Thời gian phải từ 0 đến 1000000 µs");
         return EINVAL;
     }
     if ((int)cfg->lock < 0 || cfg->lock > RW_LOCK_MUTEX) {
-        snprintf(err, errlen, "unknown lock kind");
+        snprintf(err, errlen, "Loại khóa không hợp lệ");
         return EINVAL;
     }
     return 0;
@@ -105,10 +105,10 @@ typedef struct {
 
 static void publish(rw_shared_t *sh)
 {
-    monitor_set_gauge(0, "Readers inside", atomic_load(&sh->active_readers), 32);
-    monitor_set_gauge(1, "Writers inside", atomic_load(&sh->active_writers), 1);
-    monitor_set_gauge(2, "Readers waiting", atomic_load(&sh->waiting_readers), 32);
-    monitor_set_gauge(3, "Writers waiting", atomic_load(&sh->waiting_writers), 16);
+    monitor_set_gauge(0, "Luồng đang đọc", atomic_load(&sh->active_readers), 32);
+    monitor_set_gauge(1, "Luồng đang ghi", atomic_load(&sh->active_writers), 1);
+    monitor_set_gauge(2, "Luồng chờ đọc", atomic_load(&sh->waiting_readers), 32);
+    monitor_set_gauge(3, "Luồng chờ ghi", atomic_load(&sh->waiting_writers), 16);
 }
 
 static void lock_shared(rw_worker_t *w)
@@ -119,10 +119,10 @@ static void lock_shared(rw_worker_t *w)
     if (rc == 0)
         return;
     if (rc != EBUSY && rc != EAGAIN)
-        TS_FATAL("try read lock failed: %d", rc);
+        TS_FATAL("Lỗi thử khóa đọc: %d", rc);
     w->contention++;
     atomic_fetch_add(&sh->waiting_readers, 1);
-    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "waiting for READ lock");
+    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Đang chờ khóa đọc");
     publish(sh);
     if (sh->kind == RW_LOCK_RWLOCK)
         TS_PT_CHECK(pthread_rwlock_rdlock(&sh->rw));
@@ -139,10 +139,10 @@ static void lock_exclusive(rw_worker_t *w)
     if (rc == 0)
         return;
     if (rc != EBUSY)
-        TS_FATAL("try write lock failed: %d", rc);
+        TS_FATAL("Lỗi thử khóa ghi: %d", rc);
     w->contention++;
     atomic_fetch_add(&sh->waiting_writers, 1);
-    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "waiting for WRITE lock");
+    monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Đang chờ khóa ghi");
     publish(sh);
     if (sh->kind == RW_LOCK_RWLOCK)
         TS_PT_CHECK(pthread_rwlock_wrlock(&sh->rw));
@@ -166,7 +166,7 @@ static void do_read(rw_worker_t *w)
     ts_atomic_max_int(&sh->max_readers, readers);
     if (atomic_load(&sh->active_writers) != 0)
         atomic_fetch_add(&sh->violations, 1); /* reader together with a writer */
-    monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "READING (%d readers inside)", readers);
+    monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "Đang đọc (%d luồng đọc đồng thời)", readers);
     publish(sh);
 
     uint64_t first = sh->records[0];
@@ -188,7 +188,7 @@ static void do_write(rw_worker_t *w)
     if (writers != 1 || atomic_load(&sh->active_readers) != 0)
         atomic_fetch_add(&sh->violations, 1); /* writer must be alone */
     uint64_t next = sh->version + 1;
-    monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "WRITING version %llu (exclusive)",
+    monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "Đang ghi phiên bản %llu (độc quyền)",
                       (unsigned long long)next);
     publish(sh);
     /* Update half, pause, update the rest: without exclusion a reader would
@@ -207,7 +207,7 @@ static void *rw_worker_main(void *p)
 {
     rw_worker_t *w = p;
     rw_shared_t *sh = w->sh;
-    logger_set_thread_name("%s-%02d", w->writer ? "Writer" : "Reader", w->index + 1);
+    logger_set_thread_name("%s-%02d", w->writer ? "Luồng ghi" : "Luồng đọc", w->index + 1);
     for (int i = 0; i < sh->ops; i++) {
         if (ts_cancel_requested())
             break;
@@ -230,12 +230,12 @@ static void *rw_worker_main(void *p)
         w->done++;
         monitor_add_ops(w->monitor_id, 1);
         monitor_add_progress(1);
-        monitor_set_state(w->monitor_id, TS_THREAD_SLEEPING, "thinking");
+        monitor_set_state(w->monitor_id, TS_THREAD_SLEEPING, "Đang nghỉ");
         if (sh->think_us > 0)
             ts_sleep_us((uint64_t)sh->think_us);
     }
     monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "%ld %s", w->done,
-                      w->writer ? "writes" : "reads");
+                      w->writer ? "lượt ghi" : "lượt đọc");
     return NULL;
 }
 
@@ -275,7 +275,7 @@ static int run_kind(const rw_config_t *cfg, rw_lock_kind_t kind, rw_run_t *out)
     atomic_init(&sh->waiting_readers, 0);
     atomic_init(&sh->waiting_writers, 0);
 
-    LOG_INFO(MOD, "%s: %d readers, %d writers, %d ops each", rw_lock_name(kind), cfg->readers,
+    LOG_INFO(MOD, "%s: %d luồng đọc, %d luồng ghi, mỗi luồng %d thao tác", rw_lock_name(kind), cfg->readers,
              cfg->writers, cfg->ops);
     /* Interleave creation so writers do not all start first or last. */
     int ri = 0, wi = 0, created = 0;
@@ -287,11 +287,11 @@ static int run_kind(const rw_config_t *cfg, rw_lock_kind_t kind, rw_run_t *out)
         w->sh = sh;
         w->writer = make_writer;
         w->index = make_writer ? wi++ : ri++;
-        w->monitor_id = monitor_register(make_writer ? "writer" : "reader", "%s-%02d",
-                                         make_writer ? "Writer" : "Reader", w->index + 1);
+        w->monitor_id = monitor_register(make_writer ? "Ghi" : "Đọc", "%s-%02d",
+                                         make_writer ? "Luồng ghi" : "Luồng đọc", w->index + 1);
         rc = pthread_create(&tids[i], NULL, rw_worker_main, w);
         if (rc != 0) {
-            LOG_ERROR(MOD, "pthread_create failed (%d)", rc);
+            LOG_ERROR(MOD, "pthread_create thất bại (%d)", rc);
             break;
         }
         created++;
@@ -325,7 +325,7 @@ static int run_kind(const rw_config_t *cfg, rw_lock_kind_t kind, rw_run_t *out)
                           : 0;
     TS_PT_CHECK(pthread_rwlock_destroy(&sh->rw));
     TS_PT_CHECK(pthread_mutex_destroy(&sh->mtx));
-    LOG_INFO(MOD, "%s: %ld reads, %ld writes, max %d concurrent readers, %.1f ms",
+    LOG_INFO(MOD, "%s: %ld lượt đọc, %ld lượt ghi, tối đa %d luồng đọc đồng thời, %.1f ms",
              rw_lock_name(kind), out->reads, out->writes, out->max_concurrent_readers,
              ts_ns_to_ms(out->elapsed_ns));
     free(sh);
@@ -353,31 +353,31 @@ int rw_run(const rw_config_t *cfg, rw_result_t *res)
     uint64_t per = (uint64_t)(cfg->readers + cfg->writers) * (uint64_t)cfg->ops;
     monitor_set_progress(0, per * (uint64_t)count);
     for (int i = 0; i < count && !ts_cancel_requested(); i++) {
-        monitor_set_status("lock: %s", rw_lock_name(kinds[i]));
+        monitor_set_status("Khóa: %s", rw_lock_name(kinds[i]));
         int rc = run_kind(cfg, kinds[i], &res->runs[res->count]);
         if (rc != 0)
             return rc;
         res->count++;
     }
     res->cancelled = ts_cancel_requested();
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
     return 0;
 }
 
 void rw_report(const rw_config_t *cfg, const rw_result_t *res, ts_report_t *rep)
 {
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "Reader / writer", "%d / %d", cfg->readers, cfg->writers);
-    report_kv(rep, "Operations per thread", "%d", cfg->ops);
-    report_kv(rep, "Read / write / think time", "%d / %d / %d us", cfg->read_us, cfg->write_us,
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Luồng đọc / ghi", "%d / %d", cfg->readers, cfg->writers);
+    report_kv(rep, "Thao tác mỗi luồng", "%d", cfg->ops);
+    report_kv(rep, "Thời gian đọc / ghi / nghỉ", "%d / %d / %d us", cfg->read_us, cfg->write_us,
               cfg->think_us);
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled: values are partial");
+        report_line(rep, RPT_WARN, "Đã hủy, chỉ có số liệu một phần");
 
-    report_header(rep, "Comparison");
-    report_line(rep, RPT_TABLE_HEAD, "%-7s %6s %6s %7s %10s %10s %10s %10s %8s %9s", "LOCK",
-                "READS", "WRITES", "MAXRD", "RDWAITavg", "RDWAITmax", "WRWAITavg", "WRWAITmax",
-                "CONTEND", "TOTALms");
+    report_header(rep, "So sánh");
+    report_line(rep, RPT_TABLE_HEAD, "%-7s %6s %6s %7s %10s %10s %10s %10s %8s %9s", "KHÓA",
+                "ĐỌC", "GHI", "ĐỌC MAX", "CHỜ ĐỌC TB", "CHỜ ĐỌC MAX", "CHỜ GHI TB", "CHỜ GHI MAX",
+                "TRANH CHẤP", "TỔNG ms");
     for (int i = 0; i < res->count; i++) {
         const rw_run_t *r = &res->runs[i];
         double ravg = r->reads ? ts_ns_to_ms(r->read_wait_total_ns) / r->reads : 0;
@@ -387,29 +387,26 @@ void rw_report(const rw_config_t *cfg, const rw_result_t *res, ts_report_t *rep)
                     ts_ns_to_ms(r->read_wait_max_ns), wavg, ts_ns_to_ms(r->write_wait_max_ns),
                     r->read_contention + r->write_contention, ts_ns_to_ms(r->elapsed_ns));
     }
-    report_line(rep, RPT_NOTE, "Times in ms. CONTEND = try*lock() returned EBUSY.");
+    report_line(rep, RPT_NOTE, "Thời gian tính bằng ms. Cột tranh chấp đếm số lần thử khóa trả về EBUSY.");
 
     for (int i = 0; i < res->count; i++) {
         const rw_run_t *r = &res->runs[i];
-        report_header(rep, "Self-checks (%s)", rw_lock_name(r->lock));
-        report_check(rep, r->violations == 0, "exclusion rules respected (violations: %ld)",
+        report_header(rep, "Tự kiểm tra (%s)", rw_lock_name(r->lock));
+        report_check(rep, r->violations == 0, "Đảm bảo quy tắc loại trừ (số vi phạm: %ld)",
                      r->violations);
-        report_check(rep, r->inconsistent_reads == 0, "no reader saw a half-written database");
+        report_check(rep, r->inconsistent_reads == 0, "Các luồng đọc luôn thấy dữ liệu đã ghi xong");
         report_check(rep, r->final_version == (uint64_t)r->writes,
-                     "final version %llu equals number of writes",
+                     "Phiên bản cuối %llu bằng số lượt ghi",
                      (unsigned long long)r->final_version);
         if (r->lock == RW_LOCK_RWLOCK && cfg->readers > 1)
             report_line(rep, r->max_concurrent_readers > 1 ? RPT_GOOD : RPT_NOTE,
-                        "up to %d readers read simultaneously", r->max_concurrent_readers);
+                        "Tối đa %d luồng đọc đồng thời", r->max_concurrent_readers);
         if (r->lock == RW_LOCK_MUTEX)
-            report_line(rep, RPT_NOTE, "with a mutex readers are serialized (max %d inside)",
+            report_line(rep, RPT_NOTE, "Mutex buộc các luồng đọc lần lượt (tối đa %d luồng bên trong)",
                         r->max_concurrent_readers);
         if (r->writes > 0 && r->reads > 0 && r->write_wait_max_ns > 4 * r->read_wait_max_ns)
-            report_line(rep, RPT_WARN, "writers waited much longer than readers: possible "
-                                       "writer starvation under this lock policy");
+            report_line(rep, RPT_WARN, "Luồng ghi chờ lâu hơn nhiều so với luồng đọc, có nguy cơ thiếu cơ hội ghi.");
     }
-    report_line(rep, RPT_NOTE, "POSIX does not specify reader/writer preference for "
-                               "pthread_rwlock: fairness is NOT guaranteed.");
-    report_line(rep, RPT_NOTE, "A continuous stream of readers can starve writers on a "
-                               "reader-preferring implementation (and vice versa).");
+    report_line(rep, RPT_NOTE, "POSIX không quy định ưu tiên đọc hay ghi đối với pthread_rwlock. Thứ tự phục vụ phụ thuộc cách triển khai.");
+    report_line(rep, RPT_NOTE, "Nếu ưu tiên đọc, luồng đọc đến liên tục có thể khiến luồng ghi chờ vô hạn. Khi ưu tiên ghi, điều ngược lại cũng có thể xảy ra.");
 }

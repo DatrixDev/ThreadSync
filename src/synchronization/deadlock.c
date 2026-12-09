@@ -68,27 +68,27 @@ void dl_default_config(dl_config_t *cfg)
 int dl_validate(const dl_config_t *cfg, char *err, size_t errlen)
 {
     if ((int)cfg->strategy < 0 || cfg->strategy > DL_PROCESS) {
-        snprintf(err, errlen, "unknown strategy");
+        snprintf(err, errlen, "Chiến lược không hợp lệ");
         return EINVAL;
     }
     if (cfg->threads < 2 || cfg->threads > DL_MAX_NODES) {
-        snprintf(err, errlen, "threads must be in [2, %d]", DL_MAX_NODES);
+        snprintf(err, errlen, "Số luồng phải từ 2 đến %d", DL_MAX_NODES);
         return EINVAL;
     }
     if (cfg->rounds < 1 || cfg->rounds > 100) {
-        snprintf(err, errlen, "rounds must be in [1, 100]");
+        snprintf(err, errlen, "Số vòng phải từ 1 đến 100");
         return EINVAL;
     }
     if (cfg->hold_ms < 0 || cfg->hold_ms > 2000) {
-        snprintf(err, errlen, "hold time must be in [0, 2000] ms");
+        snprintf(err, errlen, "Thời gian giữ khóa phải từ 0 đến 2000 ms");
         return EINVAL;
     }
     if (cfg->watchdog_ms < 100 || cfg->watchdog_ms > 10000) {
-        snprintf(err, errlen, "watchdog must be in [100, 10000] ms");
+        snprintf(err, errlen, "Thời hạn giám sát phải từ 100 đến 10000 ms");
         return EINVAL;
     }
     if (cfg->timeout_ms < 10 || cfg->timeout_ms > 5000) {
-        snprintf(err, errlen, "timeout must be in [10, 5000] ms");
+        snprintf(err, errlen, "Thời hạn chờ khóa phải từ 10 đến 5000 ms");
         return EINVAL;
     }
     return 0;
@@ -211,10 +211,10 @@ static void publish_view(dl_shared_t *s)
             }
         }
         if (holder[r] >= 0)
-            monitor_set_note(r, "R%d: held by T%d | waiting:%s", r + 1, holder[r] + 1,
+            monitor_set_note(r, "R%d: T%d giữ | chờ:%s", r + 1, holder[r] + 1,
                              pos ? waiters : " -");
         else
-            monitor_set_note(r, "R%d: free        | waiting:%s", r + 1, pos ? waiters : " -");
+            monitor_set_note(r, "R%d: rảnh | chờ:%s", r + 1, pos ? waiters : " -");
     }
 }
 
@@ -280,7 +280,7 @@ static int acquire_abortable(dl_shared_t *s, int t, int r)
             return 0;
         }
         if (rc != ETIMEDOUT)
-            TS_FATAL("pthread_mutex_timedlock failed: %d", rc);
+            TS_FATAL("pthread_mutex_timedlock thất bại: %d", rc);
         if (atomic_load(&s->abort_req[t]) || should_stop(s)) {
             reg_stop_waiting(s, t);
             return ECANCELED;
@@ -300,7 +300,7 @@ static int acquire_timed(dl_shared_t *s, int t, int r, int timeout_ms)
         return 0;
     }
     if (rc != ETIMEDOUT)
-        TS_FATAL("pthread_mutex_timedlock failed: %d", rc);
+        TS_FATAL("pthread_mutex_timedlock thất bại: %d", rc);
     reg_stop_waiting(s, t);
     return ETIMEDOUT;
 }
@@ -314,7 +314,7 @@ static int acquire_try(dl_shared_t *s, int t, int r)
         return 0;
     }
     if (rc != EBUSY)
-        TS_FATAL("pthread_mutex_trylock failed: %d", rc);
+        TS_FATAL("pthread_mutex_trylock thất bại: %d", rc);
     return EBUSY;
 }
 
@@ -343,7 +343,7 @@ static void *philosopher_main(void *p)
         }
 
         /* ---- first resource ---- */
-        monitor_set_state(mid, TS_THREAD_WAITING, "requests R%d", first + 1);
+        monitor_set_state(mid, TS_THREAD_WAITING, "Yêu cầu R%d", first + 1);
         if (cfg->strategy == DL_DETECT) {
             if (acquire_abortable(s, t, first) != 0) {
                 if (should_stop(s))
@@ -354,8 +354,8 @@ static void *philosopher_main(void *p)
         } else {
             acquire_blocking(s, t, first);
         }
-        monitor_set_state(mid, TS_THREAD_CRITICAL, "holds R%d", first + 1);
-        LOG_DEBUG(MOD, "holds R%d", first + 1);
+        monitor_set_state(mid, TS_THREAD_CRITICAL, "Đang giữ R%d", first + 1);
+        LOG_DEBUG(MOD, "Đang giữ R%d", first + 1);
         ts_pause_ms((uint64_t)cfg->hold_ms);
 
         if (cfg->strategy == DL_DETECT && !passed_barrier) {
@@ -371,7 +371,7 @@ static void *philosopher_main(void *p)
 
         /* ---- second resource ---- */
         int rc = 0;
-        monitor_set_state(mid, TS_THREAD_WAITING, "holds R%d, waits for R%d", first + 1,
+        monitor_set_state(mid, TS_THREAD_WAITING, "Giữ R%d, chờ R%d", first + 1,
                           second + 1);
         switch (cfg->strategy) {
         case DL_DETECT:
@@ -403,14 +403,14 @@ static void *philosopher_main(void *p)
                     break;
                 atomic_store(&s->abort_req[t], false);
                 atomic_fetch_add(&s->aborts, 1);
-                monitor_set_state(mid, TS_THREAD_ABORTED, "victim: released R%d, retrying",
+                monitor_set_state(mid, TS_THREAD_ABORTED, "Luồng phục hồi đã nhả R%d, đang thử lại",
                                   first + 1);
-                LOG_WARN(MOD, "T%d chosen as victim: released R%d, will retry", t + 1,
+                LOG_WARN(MOD, "Chọn T%d để phục hồi: đã nhả R%d và sẽ thử lại", t + 1,
                          first + 1);
             } else {
-                monitor_set_state(mid, TS_THREAD_SLEEPING, "R%d busy: released R%d, backoff",
+                monitor_set_state(mid, TS_THREAD_SLEEPING, "R%d bận: đã nhả R%d, chờ thử lại",
                                   second + 1, first + 1);
-                LOG_DEBUG(MOD, "could not get R%d: released R%d and backing off", second + 1,
+                LOG_DEBUG(MOD, "Không lấy được R%d: đã nhả R%d và lùi thời điểm thử", second + 1,
                           first + 1);
             }
             uint64_t backoff = 5 + ts_rng_range(&th->rng, (uint64_t)cfg->hold_ms + 20);
@@ -418,7 +418,7 @@ static void *philosopher_main(void *p)
             continue;
         }
 
-        monitor_set_state(mid, TS_THREAD_CRITICAL, "holds R%d + R%d (working)", first + 1,
+        monitor_set_state(mid, TS_THREAD_CRITICAL, "Giữ R%d và R%d, đang làm việc", first + 1,
                           second + 1);
         ts_pause_ms((uint64_t)cfg->hold_ms);
         release_resource(s, t, second);
@@ -427,10 +427,10 @@ static void *philosopher_main(void *p)
         atomic_fetch_add(&s->rounds_done, 1);
         monitor_add_ops(mid, 1);
         monitor_add_progress(1);
-        monitor_set_state(mid, TS_THREAD_SLEEPING, "round %d done, thinking", round);
+        monitor_set_state(mid, TS_THREAD_SLEEPING, "Xong vòng %d, đang nghỉ", round);
         ts_pause_ms((uint64_t)cfg->hold_ms / 2 + ts_rng_range(&th->rng, 20));
     }
-    monitor_set_state(mid, TS_THREAD_FINISHED, "finished");
+    monitor_set_state(mid, TS_THREAD_FINISHED, "Hoàn tất");
     return NULL;
 }
 
@@ -454,11 +454,11 @@ static void describe_cycle(dl_shared_t *s, const int *cycle, int len, const int 
 static void *watchdog_main(void *p)
 {
     dl_shared_t *s = p;
-    logger_set_thread_name("Watchdog");
+    logger_set_thread_name("Luồng giám sát");
     unsigned last_signature = 0;
     int confirmations = 0;
     int pending_victim = -1;
-    monitor_set_state(s->watchdog_monitor_id, TS_THREAD_RUNNING, "scanning wait-for graph");
+    monitor_set_state(s->watchdog_monitor_id, TS_THREAD_RUNNING, "Đang kiểm tra đồ thị chờ");
 
     while (!atomic_load(&s->stop_watchdog)) {
         /* Periodic scan interval of the monitor thread (not used to
@@ -486,12 +486,12 @@ static void *watchdog_main(void *p)
         }
         int cycle[DL_MAX_NODES];
         int len = dl_wfg_find_cycle(&g, cycle, DL_MAX_NODES);
-        monitor_set_gauge(0, "Wait-for edges", edges, s->n);
-        monitor_set_gauge(1, "So deadlock", s->detections, 10);
+        monitor_set_gauge(0, "Cạnh trong đồ thị chờ", edges, s->n);
+        monitor_set_gauge(1, "Số lần bế tắc", s->detections, 10);
         if (len == 0) {
             confirmations = 0;
             last_signature = 0;
-            monitor_set_note(s->n, "Wait-for graph: no cycle");
+            monitor_set_note(s->n, "Đồ thị chờ chưa có chu trình");
             continue;
         }
         unsigned signature = 0;
@@ -509,9 +509,9 @@ static void *watchdog_main(void *p)
         describe_cycle(s, cycle, len, waiting);
         if (s->first_detect_ns == 0)
             s->first_detect_ns = ts_now_ns() - s->start_ns;
-        monitor_set_note(s->n, "CYCLE: %s", s->cycle_text);
-        LOG_WARN(MOD, "Circular wait detected: %s", s->cycle_text);
-        monitor_set_state(s->watchdog_monitor_id, TS_THREAD_RUNNING, "cycle found (%d threads)",
+        monitor_set_note(s->n, "CHU TRÌNH: %s", s->cycle_text);
+        LOG_WARN(MOD, "Phát hiện chờ vòng: %s", s->cycle_text);
+        monitor_set_state(s->watchdog_monitor_id, TS_THREAD_RUNNING, "Phát hiện chu trình gồm %d luồng",
                           len);
         confirmations = 0;
         last_signature = 0;
@@ -524,13 +524,13 @@ static void *watchdog_main(void *p)
             atomic_store(&s->abort_req[victim], true);
             pending_victim = victim;
             s->victims++;
-            LOG_WARN(MOD, "Recovery: asking T%d to release its resources", victim + 1);
+            LOG_WARN(MOD, "Yêu cầu T%d nhả tài nguyên để phục hồi", victim + 1);
         } else {
-            LOG_INFO(MOD, "strategy %s will break this wait by itself",
+            LOG_INFO(MOD, "Chiến lược %s sẽ tự phá vòng chờ này",
                      dl_strategy_name(s->cfg.strategy));
         }
     }
-    monitor_set_state(s->watchdog_monitor_id, TS_THREAD_FINISHED, "%d deadlock(s) detected",
+    monitor_set_state(s->watchdog_monitor_id, TS_THREAD_FINISHED, "Phát hiện %d lần bế tắc",
                       s->detections);
     return NULL;
 }
@@ -543,8 +543,8 @@ static void child_log_line(dl_result_t *res, long pid, const char *line)
     if (res->child_lines < (int)TS_ARRAY_LEN(res->child_log))
         ts_strlcpy(res->child_log[res->child_lines], line, sizeof res->child_log[0]);
     res->child_lines++;
-    LOG_INFO(MOD, "[child %ld] %s", pid, line);
-    monitor_set_note(res->child_lines % TS_MONITOR_MAX_NOTES, "child: %s", line);
+    LOG_INFO(MOD, "[tiến trình con %ld] %s", pid, line);
+    monitor_set_note(res->child_lines % TS_MONITOR_MAX_NOTES, "Tiến trình con: %s", line);
 }
 
 static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
@@ -556,8 +556,8 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     char hold_arg[16];
     snprintf(hold_arg, sizeof hold_arg, "%d", cfg->hold_ms);
     const char *self = runtime_argv0();
-    int mid = monitor_register("parent", "Watchdog");
-    monitor_set_state(mid, TS_THREAD_RUNNING, "fork + exec isolated child");
+    int mid = monitor_register("Cha", "Luồng giám sát");
+    monitor_set_state(mid, TS_THREAD_RUNNING, "Tạo tiến trình con riêng bằng fork và exec");
     fflush(NULL);
 
     pid_t pid = fork();
@@ -583,8 +583,8 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     close(fds[1]);
     res->process_ran = true;
     res->child_pid = (long)pid;
-    LOG_INFO(MOD, "child process %ld started, watchdog %d ms", (long)pid, cfg->watchdog_ms);
-    monitor_set_state(mid, TS_THREAD_WAITING, "watching child %ld", (long)pid);
+    LOG_INFO(MOD, "Tiến trình con %ld bắt đầu, thời hạn giám sát %d ms", (long)pid, cfg->watchdog_ms);
+    monitor_set_state(mid, TS_THREAD_WAITING, "Đang giám sát tiến trình con %ld", (long)pid);
 
     uint64_t start = ts_now_ns();
     uint64_t deadline = start + (uint64_t)cfg->watchdog_ms * TS_NS_PER_MS;
@@ -620,8 +620,8 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
         char *nl;
         while ((nl = strchr(line, '\n')) != NULL) {
             *nl = '\0';
-            waiting1 |= strncmp(line, "T1 waiting for M2", 17) == 0;
-            waiting2 |= strncmp(line, "T2 waiting for M1", 17) == 0;
+            waiting1 |= strncmp(line, "T1 chờ M2 ", sizeof "T1 chờ M2 " - 1) == 0;
+            waiting2 |= strncmp(line, "T2 chờ M1 ", sizeof "T2 chờ M1 " - 1) == 0;
             child_log_line(res, (long)pid, line);
             line = nl + 1;
         }
@@ -641,7 +641,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
         w = waitpid(pid, &status, WNOHANG);
     } while (w < 0 && errno == EINTR);
     if (w == 0) {
-        LOG_WARN(MOD, "watchdog: child %ld made no progress for %d ms -> deadlock, SIGKILL",
+        LOG_WARN(MOD, "Tiến trình con %ld ngừng tiến triển trong %d ms, phát hiện bế tắc và gửi SIGKILL",
                  (long)pid, cfg->watchdog_ms);
         kill(pid, SIGKILL); /* the only way to end a process stuck in a real deadlock */
         do {
@@ -660,7 +660,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     res->deadlock_formed = res->child_killed && !ts_cancel_requested() &&
                            ts_now_ns() >= deadline && waiting1 && waiting2;
     res->detections = res->deadlock_formed ? 1 : 0;
-    monitor_set_state(mid, TS_THREAD_FINISHED, "child %s", res->child_killed ? "killed" : "exited");
+    monitor_set_state(mid, TS_THREAD_FINISHED, "Tiến trình con %s", res->child_killed ? "đã bị dừng" : "đã thoát");
     return res->deadlock_formed || ts_cancel_requested() ? 0 : EIO;
 }
 #endif
@@ -682,17 +682,17 @@ static void *child_thread_main(void *p)
 {
     child_thread_t *c = p;
     TS_PT_CHECK(pthread_mutex_lock(c->first));
-    printf("%s locked %s\n", c->name, c->first_name);
+    printf("%s đã khóa %s\n", c->name, c->first_name);
     fflush(stdout);
     if (ts_barrier_wait(c->barrier, 5000) != 0) {
         TS_PT_CHECK(pthread_mutex_unlock(c->first));
         return NULL;
     }
     ts_sleep_ms((uint64_t)c->hold_ms);
-    printf("%s waiting for %s (held by the other thread)\n", c->name, c->second_name);
+    printf("%s chờ %s (luồng kia đang giữ)\n", c->name, c->second_name);
     fflush(stdout);
     TS_PT_CHECK(pthread_mutex_lock(c->second)); /* blocks forever: deadlock */
-    printf("%s acquired %s (no deadlock happened)\n", c->name, c->second_name);
+    printf("%s đã lấy được %s (chưa xảy ra bế tắc)\n", c->name, c->second_name);
     fflush(stdout);
     TS_PT_CHECK(pthread_mutex_unlock(c->second));
     TS_PT_CHECK(pthread_mutex_unlock(c->first));
@@ -706,7 +706,7 @@ int dl_child_main(int hold_ms)
     ts_barrier_t barrier;
     if (ts_barrier_init(&barrier, 2) != 0)
         return 2;
-    printf("child pid %ld: T1 locks M1 then M2, T2 locks M2 then M1\n", ts_process_id());
+    printf("Tiến trình con %ld: T1 khóa M1 rồi M2, T2 khóa M2 rồi M1\n", ts_process_id());
     fflush(stdout);
     child_thread_t a = { &m1, &m2, "T1", "M1", "M2", hold_ms, &barrier };
     child_thread_t b = { &m2, &m1, "T2", "M2", "M1", hold_ms, &barrier };
@@ -725,7 +725,7 @@ int dl_child_main(int hold_ms)
     pthread_mutex_destroy(&m1);
     if (rc != 0)
         return 3;
-    printf("child finished without deadlock\n");
+    printf("Tiến trình con kết thúc, chưa xảy ra bế tắc\n");
     fflush(stdout);
     return 0;
 }
@@ -746,14 +746,14 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
 
     if (cfg->strategy == DL_PROCESS) {
 #if TS_HAVE_FORK
-        monitor_set_status("isolated child process with a real deadlock + watchdog");
+        monitor_set_status("Giám sát bế tắc thật trong tiến trình con riêng");
         int rc = run_process_strategy(cfg, res);
         res->elapsed_ns = ts_now_ns() - t0;
         res->cancelled = ts_cancel_requested();
         return rc;
 #else
         res->process_supported = false;
-        LOG_WARN(MOD, "fork() is not available on this host: PROCESS strategy skipped");
+        LOG_WARN(MOD, "Máy này thiếu fork(), bỏ qua chế độ tiến trình");
         res->elapsed_ns = ts_now_ns() - t0;
         return 0;
 #endif
@@ -788,20 +788,20 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
 
     res->rounds_expected = (long)cfg->threads * cfg->rounds;
     monitor_set_progress(0, (uint64_t)res->rounds_expected);
-    monitor_set_status("strategy %s: %d threads, %d resources (Ti needs Ri and Ri+1)",
+    monitor_set_status("Chiến lược %s: %d luồng, %d tài nguyên (Ti cần Ri và Ri+1)",
                        dl_strategy_name(cfg->strategy), s->n, s->n);
-    LOG_INFO(MOD, "strategy %s, %d threads x %d rounds", dl_strategy_name(cfg->strategy), s->n,
+    LOG_INFO(MOD, "Chiến lược %s, %d luồng x %d vòng", dl_strategy_name(cfg->strategy), s->n,
              cfg->rounds);
     for (int i = 0; i < s->n; i++)
-        s->monitor_ids[i] = monitor_register("philo", "T%d", i + 1);
-    s->watchdog_monitor_id = monitor_register("watchdog", "Watchdog");
+        s->monitor_ids[i] = monitor_register("Tài nguyên", "T%d", i + 1);
+    s->watchdog_monitor_id = monitor_register("Giám sát", "Luồng giám sát");
     publish_view(s);
 
     pthread_t wd;
     int start_error = pthread_create(&wd, NULL, watchdog_main, s);
     bool wd_started = start_error == 0;
     if (!wd_started)
-        LOG_ERROR(MOD, "cannot start the watchdog thread");
+        LOG_ERROR(MOD, "Không thể tạo luồng giám sát");
 
     int created = 0;
     for (int i = 0; wd_started && i < s->n; i++) {
@@ -810,7 +810,7 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
         threads[i].rng = 0x5EED0000ULL + (uint64_t)i * 7919U;
         start_error = pthread_create(&tids[i], NULL, philosopher_main, &threads[i]);
         if (start_error != 0) {
-            LOG_ERROR(MOD, "pthread_create failed for T%d: stopping the scenario", i + 1);
+            LOG_ERROR(MOD, "Không tạo được T%d, đang dừng mô phỏng", i + 1);
             atomic_store(&s->stop_all, true);
             ts_barrier_break(&s->barrier);
             break;
@@ -842,10 +842,10 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
     for (int i = 0; i < s->n; i++)
         TS_PT_CHECK(pthread_mutex_destroy(&s->res[i]));
     TS_PT_CHECK(pthread_mutex_destroy(&s->reg_lock));
-    LOG_INFO(MOD, "finished: %ld/%ld rounds, %d deadlock(s) detected, %ld retries, %ld timeouts",
+    LOG_INFO(MOD, "Hoàn tất %ld/%ld vòng, phát hiện %d lần bế tắc, %ld lần thử lại, %ld lần hết hạn",
              res->rounds_completed, res->rounds_expected, res->detections, res->retries,
              res->timeouts);
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
     free(s);
     free(threads);
     free(tids);
@@ -855,93 +855,84 @@ int dl_run(const dl_config_t *cfg, dl_result_t *res)
 void dl_report(const dl_config_t *cfg, const dl_result_t *res, ts_report_t *rep)
 {
     char buf[48];
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "Chien luoc", "%s", dl_strategy_name(cfg->strategy));
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Chiến lược", "%s", dl_strategy_name(cfg->strategy));
     ts_format_duration(res->elapsed_ns, buf, sizeof buf);
     if (cfg->strategy == DL_PROCESS) {
-        report_kv(rep, "Thoi gian watchdog", "%d ms", cfg->watchdog_ms);
+        report_kv(rep, "Thời hạn giám sát", "%d ms", cfg->watchdog_ms);
         if (!res->process_supported) {
-            report_line(rep, RPT_WARN, "fork()/exec() not available on this development host; "
-                                       "this strategy runs on NetBSD/POSIX only.");
+            report_line(rep, RPT_WARN, "Máy này thiếu fork()/exec(). Chế độ tiến trình chạy trên NetBSD/POSIX.");
             return;
         }
-        report_header(rep, "Tien trinh con tach biet");
-        report_kv(rep, "PID tien trinh con", "%ld", res->child_pid);
+        report_header(rep, "Tiến trình con riêng");
+        report_kv(rep, "PID tiến trình con", "%ld", res->child_pid);
         for (int i = 0; i < res->child_lines && i < (int)TS_ARRAY_LEN(res->child_log); i++)
-            report_kv(rep, i == 0 ? "Dau ra tien trinh con" : "", "%s", res->child_log[i]);
-        report_kv(rep, "Ma thoat tien trinh con", "%d%s", res->child_exit_code,
+            report_kv(rep, i == 0 ? "Đầu ra tiến trình con" : "", "%s", res->child_log[i]);
+        report_kv(rep, "Mã thoát tiến trình con", "%d%s", res->child_exit_code,
                   res->child_killed ? " (128+SIGKILL)" : "");
-        report_kv(rep, "Parent total time", "%s", buf);
-        report_header(rep, "Tu kiem tra");
-        report_check(rep, res->deadlock_formed, "real deadlock (plain pthread_mutex_lock) detected "
-                                             "by the watchdog and the child was killed");
-        report_check(rep, true, "the main program was never blocked (finished in %s)", buf);
+        report_kv(rep, "Tổng thời gian của tiến trình cha", "%s", buf);
+        report_header(rep, "Tự kiểm tra");
+        report_check(rep, res->deadlock_formed, "Luồng giám sát phát hiện bế tắc do pthread_mutex_lock và tiến trình con đã bị dừng");
+        report_check(rep, true, "Chương trình chính hoàn tất sau %s", buf);
         if (res->child_exit_code == 127)
-            report_line(rep, RPT_WARN, "exec failed: run threadsync from its own directory");
-        report_line(rep, RPT_NOTE, "A mutex deadlock cannot be undone from outside the threads: "
-                                   "isolating it in a process lets the OS reclaim everything.");
+            report_line(rep, RPT_WARN, "exec thất bại, hãy chạy threadsync từ thư mục chứa chương trình");
+        report_line(rep, RPT_NOTE, "Luồng ngoài không thể nhả mutex thay cho chủ sở hữu. Cô lập ví dụ trong tiến trình con cho phép hệ điều hành thu hồi tài nguyên.");
         return;
     }
-    report_kv(rep, "Threads / resources", "%d / %d (Ti needs Ri and R(i+1) mod n)", cfg->threads,
+    report_kv(rep, "Số luồng / tài nguyên", "%d / %d (Ti cần Ri và R(i+1) mod n)", cfg->threads,
               cfg->threads);
-    report_kv(rep, "Rounds per thread", "%d", cfg->rounds);
-    report_kv(rep, "Hold time", "%d ms", cfg->hold_ms);
+    report_kv(rep, "Số vòng mỗi luồng", "%d", cfg->rounds);
+    report_kv(rep, "Thời gian giữ khóa", "%d ms", cfg->hold_ms);
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled or a thread could not be created");
+        report_line(rep, RPT_WARN, "Đã hủy hoặc không tạo được luồng");
 
-    report_header(rep, "Ket qua");
-    report_kv(rep, "Rounds completed", "%ld / %ld", res->rounds_completed, res->rounds_expected);
-    report_kv(rep, "Cycles detected (WFG)", "%d", res->detections);
+    report_header(rep, "Kết quả");
+    report_kv(rep, "Số vòng hoàn tất", "%ld / %ld", res->rounds_completed, res->rounds_expected);
+    report_kv(rep, "Số chu trình trong đồ thị chờ", "%d", res->detections);
     if (res->detections > 0) {
-        report_kv(rep, "Last cycle", "%s", res->cycle_text);
-        report_kv(rep, "First detection after", "%.1f ms", ts_ns_to_ms(res->first_detect_ns));
+        report_kv(rep, "Chu trình cuối", "%s", res->cycle_text);
+        report_kv(rep, "Thời gian đến lần phát hiện đầu", "%.1f ms", ts_ns_to_ms(res->first_detect_ns));
     }
-    report_kv(rep, "Victims selected / aborts", "%d / %ld", res->victims, res->aborts);
-    report_kv(rep, "trylock retries", "%ld", res->retries);
-    report_kv(rep, "timedlock timeouts", "%ld", res->timeouts);
-    report_kv(rep, "Tong thoi gian", "%s", buf);
+    report_kv(rep, "Số lần chọn luồng phục hồi / hủy", "%d / %ld", res->victims, res->aborts);
+    report_kv(rep, "Số lần thử lại với trylock", "%ld", res->retries);
+    report_kv(rep, "Số lần timedlock hết hạn", "%ld", res->timeouts);
+    report_kv(rep, "Tổng thời gian", "%s", buf);
 
-    report_header(rep, "Tu kiem tra");
-    report_check(rep, true, "program did not hang: every thread was joined (%s)", buf);
+    report_header(rep, "Tự kiểm tra");
+    report_check(rep, true, "Đã thu hồi tất cả các luồng (%s)", buf);
     switch (cfg->strategy) {
     case DL_DETECT:
-        report_check(rep, res->detections >= 1, "deadlock formed and was detected via the "
-                                                "wait-for graph");
+        report_check(rep, res->detections >= 1, "Phát hiện bế tắc qua đồ thị chờ");
         if (!res->cancelled)
-            report_check(rep, res->completed_all, "after victim recovery all rounds completed");
-        report_line(rep, RPT_NOTE, "Recovery breaks NO PREEMPTION cooperatively: the victim "
-                                   "releases its own lock.");
+            report_check(rep, res->completed_all, "Hoàn tất mọi vòng sau khi luồng được chọn nhả khóa");
+        report_line(rep, RPT_NOTE, "Luồng được chọn chủ động nhả khóa của mình để hệ thống tiếp tục.");
         break;
     case DL_ORDERING:
-        report_check(rep, res->detections == 0, "no circular wait ever formed");
+        report_check(rep, res->detections == 0, "Không xuất hiện vòng chờ");
         if (!res->cancelled)
-            report_check(rep, res->completed_all, "all rounds completed");
-        report_line(rep, RPT_NOTE, "Ordering breaks CIRCULAR WAIT: locks are always taken in "
-                                   "increasing index order.");
+            report_check(rep, res->completed_all, "Đã hoàn tất mọi vòng");
+        report_line(rep, RPT_NOTE, "Các luồng lấy khóa theo thứ tự chỉ số tăng dần để phá điều kiện chờ vòng.");
         break;
     case DL_TRYLOCK:
-        report_check(rep, res->detections == 0, "trylock never blocks, so no wait-for cycle");
+        report_check(rep, res->detections == 0, "trylock trả về ngay nên không tạo chu trình chờ");
         if (!res->cancelled)
-            report_check(rep, res->completed_all, "all rounds completed (%ld retries)",
+            report_check(rep, res->completed_all, "Hoàn tất mọi vòng (%ld lần thử lại)",
                          res->retries);
-        report_line(rep, RPT_NOTE, "trylock + release breaks HOLD AND WAIT. Random backoff "
-                                   "avoids livelock.");
+        report_line(rep, RPT_NOTE, "Khi trylock thất bại, luồng nhả khóa đang giữ và chờ ngẫu nhiên trước khi thử lại để giảm nguy cơ các luồng liên tục cản nhau.");
         break;
     case DL_TIMEOUT:
         if (!res->cancelled)
-            report_check(rep, res->completed_all, "all rounds completed (%ld timeouts)",
+            report_check(rep, res->completed_all, "Hoàn tất mọi vòng (%ld lần hết hạn)",
                          res->timeouts);
-        report_line(rep, RPT_NOTE, "timedlock does not prevent a circular wait; it bounds it. "
-                                   "%d transient cycle(s) were broken by timeouts.",
+        report_line(rep, RPT_NOTE, "timedlock giới hạn thời gian chờ. Hết thời hạn đã phá %d chu trình tạm thời.",
                     res->detections);
         break;
     default:
         break;
     }
-    report_header(rep, "Coffman conditions");
-    report_line(rep, RPT_NOTE, "1 Mutual exclusion: a mutex has one owner at a time.");
-    report_line(rep, RPT_NOTE, "2 Hold and wait: a thread holds R(i) while requesting R(i+1).");
-    report_line(rep, RPT_NOTE, "3 No preemption: a mutex cannot be taken away from its owner.");
-    report_line(rep, RPT_NOTE, "4 Circular wait: T1 waits T2 ... Tn waits T1. Break any one "
-                               "condition and deadlock is impossible.");
+    report_header(rep, "Điều kiện Coffman");
+    report_line(rep, RPT_NOTE, "1. Loại trừ lẫn nhau: mỗi mutex chỉ có một chủ sở hữu tại một thời điểm.");
+    report_line(rep, RPT_NOTE, "2. Giữ và chờ: luồng giữ R(i) trong khi yêu cầu R(i+1).");
+    report_line(rep, RPT_NOTE, "3. Không thu hồi cưỡng bức: chỉ chủ sở hữu được nhả mutex.");
+    report_line(rep, RPT_NOTE, "4. Chờ vòng: T1 chờ T2, đến Tn lại chờ T1. Phá một trong bốn điều kiện sẽ ngăn bế tắc.");
 }

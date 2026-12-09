@@ -41,23 +41,23 @@ void pdemo_default_config(pdemo_config_t *cfg)
 int pdemo_validate(const pdemo_config_t *cfg, char *err, size_t errlen)
 {
     if (cfg->workers < 1 || cfg->workers > TS_POOL_MAX_WORKERS) {
-        snprintf(err, errlen, "workers must be in [1, %d]", TS_POOL_MAX_WORKERS);
+        snprintf(err, errlen, "Số luồng xử lý phải từ 1 đến %d", TS_POOL_MAX_WORKERS);
         return EINVAL;
     }
     if (cfg->queue_capacity < 1 || cfg->queue_capacity > 4096) {
-        snprintf(err, errlen, "queue capacity must be in [1, 4096]");
+        snprintf(err, errlen, "Sức chứa hàng đợi phải từ 1 đến 4096");
         return EINVAL;
     }
     if (cfg->tasks < 1 || cfg->tasks > 100000) {
-        snprintf(err, errlen, "tasks must be in [1, 100000]");
+        snprintf(err, errlen, "Số tác vụ phải từ 1 đến 100000");
         return EINVAL;
     }
     if ((int)cfg->type < 0 || cfg->type > PDEMO_MIXED) {
-        snprintf(err, errlen, "unknown task type");
+        snprintf(err, errlen, "Loại tác vụ không hợp lệ");
         return EINVAL;
     }
     if (cfg->work_scale < 1 || cfg->work_scale > 100) {
-        snprintf(err, errlen, "work scale must be in [1, 100]");
+        snprintf(err, errlen, "Hệ số công việc phải từ 1 đến 100");
         return EINVAL;
     }
     return 0;
@@ -91,7 +91,7 @@ static int pdemo_task(void *arg, uint64_t tag, const ts_worker_info_t *worker)
     atomic_fetch_add(&slot->executions, 1);
     slot->result = compute(slot->type, slot->a, slot->b);
     monitor_add_progress(1);
-    LOG_DEBUG(MOD, "task #%llu done", (unsigned long long)tag);
+    LOG_DEBUG(MOD, "Tác vụ #%llu đã xong", (unsigned long long)tag);
     return slot->result == UINT64_MAX ? ENOMEM : 0;
 }
 
@@ -128,7 +128,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
         atomic_init(&s->executions, 0);
     }
 
-    ts_pool_config_t pcfg = { cfg->workers, (size_t)cfg->queue_capacity, "Worker", NULL, NULL };
+    ts_pool_config_t pcfg = { cfg->workers, (size_t)cfg->queue_capacity, "Luồng xử lý", NULL, NULL };
     ts_thread_pool_t *pool = NULL;
     int rc = pool_create(&pool, &pcfg);
     if (rc != 0) {
@@ -136,9 +136,9 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
         return rc;
     }
     monitor_set_progress(0, (uint64_t)cfg->tasks);
-    monitor_set_status("submitting %d tasks (%s submit)", cfg->tasks,
-                       cfg->nonblocking ? "non-blocking" : "blocking");
-    LOG_INFO(MOD, "submitting %d tasks to %d workers (queue %d)", cfg->tasks, cfg->workers,
+    monitor_set_status("Đang gửi %d tác vụ (chế độ %s)", cfg->tasks,
+                       cfg->nonblocking ? "không chờ" : "có chờ");
+    LOG_INFO(MOD, "Gửi %d tác vụ đến %d luồng xử lý (hàng đợi %d)", cfg->tasks, cfg->workers,
              cfg->queue_capacity);
 
     uint64_t t0 = ts_now_ns();
@@ -147,7 +147,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
         if (ts_cancel_requested())
             break;
         if (cfg->nonblocking) {
-            /* Non-blocking submission: EAGAIN means "queue full, try later". */
+            /* Non-blocking submission: EAGAIN means "Hàng đợi đầy, thử lại sau". */
             while ((rc = pool_submit(pool, pdemo_task, &slots[i], (uint64_t)i + 1, false)) ==
                    EAGAIN) {
                 res->submit_retries++;
@@ -169,13 +169,13 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
                                                                          : TS_MONITOR_MAX_CELLS);
             for (int c = 0; c < shown; c++)
                 cells[c] = c < snap.queue.peek_count ? (long)snap.queue.peek_tags[c] : -1;
-            monitor_set_cells("Task queue (head first)", cells, shown, 0, snap.queue.peek_count);
-            monitor_set_gauge(0, "Queue length", (long)snap.queue.count, (long)snap.queue.capacity);
-            monitor_set_gauge(1, "Busy workers", snap.busy, snap.workers);
-            monitor_set_gauge(2, "Hoan thanh", (long)snap.completed, cfg->tasks);
+            monitor_set_cells("Hàng đợi tác vụ (đầu hàng trước)", cells, shown, 0, snap.queue.peek_count);
+            monitor_set_gauge(0, "Độ dài hàng đợi", (long)snap.queue.count, (long)snap.queue.capacity);
+            monitor_set_gauge(1, "Luồng đang bận", snap.busy, snap.workers);
+            monitor_set_gauge(2, "Hoàn tất", (long)snap.completed, cfg->tasks);
         }
     }
-    monitor_set_status("waiting for all tasks (pool_wait_idle)");
+    monitor_set_status("Đang chờ mọi tác vụ hoàn tất (pool_wait_idle)");
     pool_wait_idle(pool, -1);
     res->total_ms = ts_ns_to_ms(ts_now_ns() - t0);
 
@@ -214,9 +214,9 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
     res->cancelled = ts_cancel_requested() || submitted < cfg->tasks;
     res->ok = res->missing == 0 && res->duplicates == 0 && res->wrong_results == 0 &&
               res->failed == 0 && res->executed_once == (uint64_t)submitted;
-    LOG_INFO(MOD, "%llu tasks completed in %.1f ms (%.1f tasks/s)",
+    LOG_INFO(MOD, "%llu tác vụ hoàn tất trong %.1f ms (%.1f tác vụ/s)",
              (unsigned long long)res->completed, res->total_ms, res->throughput);
-    monitor_set_status("finished");
+    monitor_set_status("Hoàn tất");
     free(slots);
     return 0;
 }
@@ -224,42 +224,41 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
 void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_report_t *rep)
 {
     static const char *const TYPES[] = { "prime", "sum", "checksum", "mixed" };
-    report_header(rep, "Cau hinh");
-    report_kv(rep, "So worker", "%d", cfg->workers);
-    report_kv(rep, "Suc chua hang doi", "%d", cfg->queue_capacity);
-    report_kv(rep, "Task / loai / khoi luong", "%d / %s / %d", cfg->tasks, TYPES[cfg->type],
+    report_header(rep, "Cấu hình");
+    report_kv(rep, "Số luồng xử lý", "%d", cfg->workers);
+    report_kv(rep, "Sức chứa hàng đợi", "%d", cfg->queue_capacity);
+    report_kv(rep, "Tác vụ / loại / khối lượng", "%d / %s / %d", cfg->tasks, TYPES[cfg->type],
               cfg->work_scale);
-    report_kv(rep, "Gui task", "%s", cfg->nonblocking ? "non-blocking (EAGAIN + retry)"
-                                                        : "blocking (back-pressure)");
+    report_kv(rep, "Gửi tác vụ", "%s", cfg->nonblocking ? "Không chờ (thử lại khi gặp EAGAIN)"
+                                                        : "Chờ đến khi hàng đợi có chỗ");
     if (res->cancelled)
-        report_line(rep, RPT_WARN, "Run cancelled: not all tasks were submitted");
+        report_line(rep, RPT_WARN, "Đã hủy trước khi gửi hết tác vụ");
 
-    report_header(rep, "Ket qua");
-    report_kv(rep, "Da gui / hoan thanh / that bai", "%llu / %llu / %llu",
+    report_header(rep, "Kết quả");
+    report_kv(rep, "Đã gửi / hoàn tất / thất bại", "%llu / %llu / %llu",
               (unsigned long long)res->submitted, (unsigned long long)res->completed,
               (unsigned long long)res->failed);
-    report_kv(rep, "Tong thoi gian", "%.2f ms", res->total_ms);
-    report_kv(rep, "Thong luong", "%.1f tasks/s", res->throughput);
-    report_kv(rep, "Average / max queue wait", "%.3f ms / %.3f ms", res->avg_wait_ms,
+    report_kv(rep, "Tổng thời gian", "%.2f ms", res->total_ms);
+    report_kv(rep, "Thông lượng", "%.1f tác vụ/s", res->throughput);
+    report_kv(rep, "Thời gian chờ trung bình / lớn nhất", "%.3f ms / %.3f ms", res->avg_wait_ms,
               res->max_wait_ms);
-    report_kv(rep, "Average execution time", "%.3f ms", res->avg_exec_ms);
-    report_kv(rep, "Muc hang doi cao nhat", "%zu / %d", res->high_water, cfg->queue_capacity);
-    report_kv(rep, "Submitter blocked (queue full)", "%llu", (unsigned long long)res->producer_waits);
-    report_kv(rep, "Worker waits (queue empty)", "%llu", (unsigned long long)res->consumer_waits);
+    report_kv(rep, "Thời gian xử lý trung bình", "%.3f ms", res->avg_exec_ms);
+    report_kv(rep, "Mức hàng đợi cao nhất", "%zu / %d", res->high_water, cfg->queue_capacity);
+    report_kv(rep, "Số lần bên gửi chờ hàng đợi có chỗ", "%llu", (unsigned long long)res->producer_waits);
+    report_kv(rep, "Số lần luồng xử lý chờ tác vụ", "%llu", (unsigned long long)res->consumer_waits);
     if (cfg->nonblocking)
-        report_kv(rep, "EAGAIN retries", "%llu", (unsigned long long)res->submit_retries);
+        report_kv(rep, "Số lần thử lại sau EAGAIN", "%llu", (unsigned long long)res->submit_retries);
     for (int i = 0; i < res->workers; i++)
-        report_kv(rep, i == 0 ? "Tasks per worker" : "", "Worker-%02d: %llu", i + 1,
+        report_kv(rep, i == 0 ? "Số tác vụ mỗi luồng" : "", "Luồng-%02d: %llu", i + 1,
                   (unsigned long long)res->per_worker[i]);
 
-    report_header(rep, "Tu kiem tra");
-    report_check(rep, res->missing == 0, "no task lost (missing: %llu)",
+    report_header(rep, "Tự kiểm tra");
+    report_check(rep, res->missing == 0, "Không mất tác vụ (thiếu %llu)",
                  (unsigned long long)res->missing);
-    report_check(rep, res->duplicates == 0, "no task executed twice");
-    report_check(rep, res->wrong_results == 0, "every result matches a sequential recomputation");
+    report_check(rep, res->duplicates == 0, "Mỗi tác vụ chỉ chạy một lần");
+    report_check(rep, res->wrong_results == 0, "Mọi kết quả đều khớp với phép tính tuần tự");
     report_check(rep, res->high_water <= (size_t)cfg->queue_capacity,
-                 "queue never exceeded its capacity");
-    report_check(rep, true, "graceful shutdown joined all workers before freeing task data");
-    report_line(rep, RPT_NOTE, "Idle workers sleep in pthread_cond_wait() on 'not_empty': no "
-                               "CPU is wasted on polling.");
+                 "Hàng đợi luôn nằm trong giới hạn");
+    report_check(rep, true, "Đã thu hồi các luồng trước khi giải phóng dữ liệu tác vụ");
+    report_line(rep, RPT_NOTE, "Luồng rảnh chờ trong pthread_cond_wait() đến khi hàng đợi có dữ liệu, tránh dùng CPU để kiểm tra liên tục.");
 }

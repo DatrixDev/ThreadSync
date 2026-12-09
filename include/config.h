@@ -27,8 +27,8 @@
 /* Monitor (logical thread registry shared with the UI) */
 #define TS_MONITOR_MAX_THREADS 128
 #define TS_NAME_LEN            24
-#define TS_ROLE_LEN            12
-#define TS_DETAIL_LEN          56
+#define TS_ROLE_LEN            32
+#define TS_DETAIL_LEN          160
 #define TS_MONITOR_MAX_GAUGES  8
 #define TS_MONITOR_MAX_CELLS   64
 #define TS_MONITOR_MAX_NOTES   10
@@ -42,8 +42,8 @@
 
 /* Reports produced by every module */
 #define TS_REPORT_MAX_LINES    320
-#define TS_REPORT_TEXT_LEN     128
-#define TS_REPORT_KEY_LEN      34
+#define TS_REPORT_TEXT_LEN     384
+#define TS_REPORT_KEY_LEN      96
 
 /* Module parameter table */
 #define TS_MAX_PARAMS          10
@@ -54,7 +54,7 @@
 #define TS_TASK_DEFAULT_MAX    8192
 #define TS_TASK_ABS_MAX        1000000
 #define TS_TASK_TEXT_LEN       192
-#define TS_TASK_RESULT_LEN     112
+#define TS_TASK_RESULT_LEN     224
 #define TS_TASK_ERROR_LEN      80
 #define TS_TASK_MAX_RANGE      50000000ULL   /* prime range / element count */
 #define TS_TASK_MAX_BLOCK      (64ULL * 1024ULL * 1024ULL)
