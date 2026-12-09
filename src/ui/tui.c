@@ -324,19 +324,33 @@ static void draw_menu(void)
     char os[96];
     ts_os_description(os, sizeof os);
     header("ThreadSync " TS_APP_VERSION " - Threading & Synchronization on NetBSD", os);
-    put(2, 2, color(CP_TITLE) | TA_BOLD, "Select a module:");
+    static const char *const names[] = {
+        "Tao va quan ly thread", "Don luong va da luong", "Dieu kien tranh chap",
+        "Dong bo Mutex", "Dong bo Semaphore", "Bien dieu kien",
+        "Nha san xuat - tieu thu", "Doc - ghi", "Phat hien va ngan deadlock",
+        "Thread Pool", "He thong xu ly task", "Do hieu nang",
+        "Thong tin he thong", "Xem nhat ky"
+    };
+    static const char *const summaries[] = {
+        "tao, join, detach", "so sanh thoi gian", "cap nhat bi mat",
+        "khoa va vung toi han", "gioi han tai nguyen", "cho va bao hieu",
+        "hang doi co gioi han", "nhieu doc, ghi doc quyen", "do thi va thu tu khoa",
+        "worker va hang doi", "gui task, ket qua, thong ke", "benchmark va CSV",
+        "OS, CPU va POSIX", "cac su kien gan day"
+    };
+    put(2, 2, color(CP_TITLE) | TA_BOLD, "Chon chuc nang:");
     int top = 3;
     for (int i = 0; i < ui.nmods && top + i < LINES - 6; i++) {
         const ts_module_t *m = &ui.mods[i];
         int a = i == ui.sel_module ? (g_colors ? color(CP_SELECT) : TA_REVERSE) : 0;
-        put(top + i, 2, a, " %2d. %-36s %-36s ", m->number, m->title, m->summary);
+        put(top + i, 2, a, " %2d. %-36s %-36s ", m->number, names[i], summaries[i]);
     }
     const ts_module_t *m = current_module();
     int y = LINES - 5;
     for (const char *const *d = m->description; d != NULL && *d != NULL && y < LINES - 2; d++)
         put(y++, 2, color(CP_NOTE), "%s", *d);
     draw_flash(LINES - 2);
-    footer("Up/Down select  Enter open  1-9 jump  ? help  q quit");
+    footer("Len/Xuong chon  Enter mo  1-9 chon nhanh  ? tro giup  q thoat");
 }
 
 static void open_module(void)
@@ -384,7 +398,7 @@ static void draw_params(void)
 {
     const ts_module_t *m = current_module();
     char title[96];
-    snprintf(title, sizeof title, "%d. %s - parameters", m->number, m->title);
+    snprintf(title, sizeof title, "%d. %s - tham so", m->number, m->title);
     header(title, NULL);
     int y = 2;
     for (const char *const *d = m->description; d != NULL && *d != NULL; d++)
@@ -419,16 +433,16 @@ static void draw_params(void)
             if (c + 1 < p->choice_count)
                 strncat(list, " | ", sizeof list - strlen(list) - 1);
         }
-        put(hy + 1, 2, 0, "Choices: %s", list);
+        put(hy + 1, 2, 0, "Lua chon: %s", list);
     }
-    put(hy + 2, 2, 0, "CLI equivalent: threadsync run %s ...", m->key);
+    put(hy + 2, 2, 0, "Lenh CLI: threadsync run %s ...", m->key);
     draw_flash(LINES - 2);
     if (ui.editing)
-        footer("Type a value  Enter accept  Esc cancel");
+        footer("Nhap gia tri  Enter chap nhan  Esc huy");
     else
         footer(m->kind == TS_MODULE_TASK_SYSTEM
-                   ? "Up/Down select  Left/Right change  Enter type  r start system  d defaults  q back"
-                   : "Up/Down select  Left/Right change  Enter type  r run  d defaults  q back");
+                   ? "Len/Xuong chon  Trai/Phai doi  Enter nhap  r bat dau  d mac dinh  q quay lai"
+                   : "Len/Xuong chon  Trai/Phai doi  Enter nhap  r chay  d mac dinh  q quay lai");
 }
 
 static void start_task_system(void);
@@ -601,11 +615,11 @@ static void draw_run(void)
     draw_logs_box(LINES - 1 - log_rows, log_rows, TS_LOG_INFO);
     draw_flash(LINES - 2);
     if (ui.running)
-        footer("c cancel safely   (the run continues in background threads; UI refreshes 10x/s)");
+        footer("c dung an toan  (chuong trinh van dang chay)");
     else
-        footer(ui.run.rc == 0 ? "Enter view report   r run again   q back      [all self-checks passed]"
-               : ui.run.rc == 1 ? "Enter view report   r run again   q back      [SOME SELF-CHECKS FAILED]"
-                                : "Enter view report   r run again   q back      [run stopped with an error]");
+        footer(ui.run.rc == 0 ? "Enter xem ket qua  r chay lai  q quay lai  [kiem tra dat]"
+               : ui.run.rc == 1 ? "Enter xem ket qua  r chay lai  q quay lai  [kiem tra that bai]"
+                                : "Enter xem ket qua  r chay lai  q quay lai  [co loi]");
 }
 
 static void handle_run(int ch)
@@ -927,7 +941,7 @@ static void draw_tasks(void)
         put(LINES - 1, 0, TA_BOLD, "tasks> %s_", ui.input);
     } else {
         draw_flash(LINES - 2);
-        footer("b batch  p prime  t text  f file  k checksum  x cancel all  : command  q stop");
+        footer("b loat  p so nguyen to  t van ban  f tep  k checksum  x huy  : lenh  q dung");
     }
 }
 
@@ -1042,11 +1056,11 @@ static void draw_help(void)
         "Only this UI thread calls curses; workers publish state to a monitor that the",
         "UI samples every 100 ms. Ctrl+C anywhere stops everything cleanly.",
     };
-    header("Help", "press any key");
+    header("Tro giup", "nhan phim bat ky");
     for (size_t i = 0; i < TS_ARRAY_LEN(L) && (int)i + 2 < LINES - 1; i++)
         put((int)i + 2, 2, L[i][0] != ' ' && L[i][0] != '\0' ? color(CP_TITLE) | TA_BOLD : 0,
             "%s", L[i]);
-    footer("any key: back");
+    footer("nhan phim bat ky de quay lai");
 }
 
 /* ---------------- main loop ---------------- */
