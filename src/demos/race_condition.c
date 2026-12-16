@@ -1,17 +1,4 @@
-/*
- * race_condition.c - Module 3: Race Condition Demonstration.
- *
- * How lost updates happen (load/store mode):
- *     Thread A: v = load(x)        (reads 41)
- *     Thread B: v = load(x)        (reads 41)
- *     Thread A: store(x, v + 1)    (writes 42)
- *     Thread B: store(x, v + 1)    (writes 42)  -> one increment is lost
- * Each load and store is a C11 atomic operation (no undefined behaviour),
- * but the read-modify-write sequence is not atomic. An optional
- * sched_yield() between load and store widens the window so that the effect
- * is also visible on a single-CPU virtual machine. The numbers shown are the
- * real values observed: nothing is simulated or adjusted.
- */
+
 #include "race_condition.h"
 
 #include "logger.h"
@@ -84,15 +71,15 @@ typedef struct {
     race_mode_t      mode;
     long             iterations;
     int              yield_every;
-    atomic_llong    *shared_atomic;   /* load/store and atomic modes      */
-    long long       *shared_plain;    /* mutex mode: protected by `lock`  */
+    atomic_llong    *shared_atomic;   
+    long long       *shared_plain;    
     pthread_mutex_t *lock;
     ts_gate_t       *gate;
     int              monitor_id;
-    long long        successes;       /* inventory: items this thread sold */
+    long long        successes;       
 } race_worker_t;
 
-/* Deterministic bank operation i: deposit then withdraw the same amount. */
+
 static long long bank_delta(long i)
 {
     long long amount = 10 + (i / 2) % 7;
@@ -108,7 +95,7 @@ static void *race_worker(void *p)
 {
     race_worker_t *w = p;
     monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Chờ tín hiệu bắt đầu");
-    ts_gate_wait(w->gate); /* all racers start together: maximal overlap */
+    ts_gate_wait(w->gate); 
     monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "%s", race_mode_name(w->mode));
 
     long report_every = w->iterations / 20 > 0 ? w->iterations / 20 : 1;
@@ -118,18 +105,18 @@ static void *race_worker(void *p)
             if (w->mode == RACE_MODE_LOADSTORE) {
                 long long v = atomic_load_explicit(w->shared_atomic, memory_order_relaxed);
                 if (window_yield(w, i))
-                    sched_yield(); /* another thread may run between load and store */
+                    sched_yield(); 
                 atomic_store_explicit(w->shared_atomic, v + 1, memory_order_relaxed);
             } else if (w->mode == RACE_MODE_MUTEX) {
                 TS_PT_CHECK(pthread_mutex_lock(w->lock));
-                (*w->shared_plain)++; /* critical section */
+                (*w->shared_plain)++; 
                 TS_PT_CHECK(pthread_mutex_unlock(w->lock));
             } else {
                 atomic_fetch_add_explicit(w->shared_atomic, 1, memory_order_relaxed);
             }
             break;
 
-        case RACE_INVENTORY: /* check-then-act: sell one item if in stock */
+        case RACE_INVENTORY: 
             if (w->mode == RACE_MODE_LOADSTORE) {
                 long long stock = atomic_load_explicit(w->shared_atomic, memory_order_relaxed);
                 if (stock > 0) {
@@ -146,8 +133,7 @@ static void *race_worker(void *p)
                 }
                 TS_PT_CHECK(pthread_mutex_unlock(w->lock));
             } else {
-                /* Compare-and-swap loop: decrement only if the value did not
-                 * change since we read it. */
+                
                 long long stock = atomic_load_explicit(w->shared_atomic, memory_order_relaxed);
                 while (stock > 0 && !atomic_compare_exchange_weak_explicit(
                                         w->shared_atomic, &stock, stock - 1,
@@ -214,8 +200,8 @@ static int run_one_mode(const race_config_t *cfg, race_mode_t mode, race_run_t *
         expected = total_ops;
         break;
     case RACE_INVENTORY:
-        initial = total_ops / 2 > 0 ? total_ops / 2 : 1; /* demand = 2 x supply */
-        expected = initial;                               /* items that can be sold */
+        initial = total_ops / 2 > 0 ? total_ops / 2 : 1; 
+        expected = initial;                               
         break;
     case RACE_BANK: {
         initial = 1000000;
@@ -291,11 +277,11 @@ static int run_one_mode(const race_config_t *cfg, race_mode_t mode, race_run_t *
     case RACE_INVENTORY:
         out->actual = sold;
         out->successful_ops = sold;
-        out->lost = sold - initial; /* items sold that never existed */
+        out->lost = sold - initial; 
         if (out->lost < 0)
             out->lost = -out->lost;
         out->error_rate = (double)out->lost / (double)initial;
-        /* invariant: sold + remaining stock == initial stock, stock == 0 */
+        
         out->consistent = (sold + final_value == initial) && final_value == 0;
         out->initial = initial;
         break;

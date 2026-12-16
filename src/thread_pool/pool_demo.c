@@ -1,11 +1,4 @@
-/*
- * pool_demo.c - Module 10 driver: submit real tasks to the thread pool and
- * verify exactly-once execution and result correctness.
- *
- * Each task writes only into its own slot of the `slots` array and bumps an
- * atomic execution counter, so the verification needs no lock. The slots
- * array is freed only after pool_destroy() has joined every worker.
- */
+
 #include "pool_demo.h"
 
 #include "logger.h"
@@ -147,7 +140,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
         if (ts_cancel_requested())
             break;
         if (cfg->nonblocking) {
-            /* Non-blocking submission: EAGAIN means "Hàng đợi đầy, thử lại sau". */
+            
             while ((rc = pool_submit(pool, pdemo_task, &slots[i], (uint64_t)i + 1, false)) ==
                    EAGAIN) {
                 res->submit_retries++;
@@ -183,7 +176,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
     pool_snapshot(pool, &snap);
     pool_shutdown(pool, POOL_SHUTDOWN_GRACEFUL);
     pool_snapshot(pool, &snap);
-    pool_destroy(pool); /* all workers joined: slots may now be read and freed */
+    pool_destroy(pool); 
 
     res->submitted = snap.submitted;
     res->completed = snap.completed;
@@ -207,7 +200,7 @@ int pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res)
             res->missing++;
         else
             res->duplicates++;
-        /* Re-compute sequentially to verify the concurrent result. */
+        
         if (ex >= 1 && compute(slots[i].type, slots[i].a, slots[i].b) != slots[i].result)
             res->wrong_results++;
     }

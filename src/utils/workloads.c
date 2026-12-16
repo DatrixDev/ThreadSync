@@ -1,6 +1,4 @@
-/*
- * workloads.c - Real computational kernels (reentrant, thread-safe).
- */
+
 #include "workloads.h"
 
 #include "platform.h"
@@ -15,8 +13,7 @@
 
 uint64_t ts_rng_next(uint64_t *state)
 {
-    /* splitmix64: fast, good quality, state kept by the caller (no globals,
-     * so every thread can own its generator without synchronization). */
+    
     uint64_t z = (*state += 0x9E3779B97F4A7C15ULL);
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
@@ -81,8 +78,7 @@ uint64_t ts_count_primes(uint64_t lo, uint64_t hi)
     return count;
 }
 
-/* ---- CRC-32: the lookup table is initialised exactly once, even if many
- * threads call ts_crc32() at the same moment, thanks to pthread_once(). ---- */
+
 static uint32_t       g_crc_table[256];
 static pthread_once_t g_crc_once = PTHREAD_ONCE_INIT;
 
@@ -131,7 +127,7 @@ void ts_block_generate(uint8_t *buf, size_t len, uint64_t seed)
     }
 }
 
-/* ---------------- text statistics ---------------- */
+
 
 void ts_text_stats_init(ts_text_stats_t *st) { memset(st, 0, sizeof *st); }
 
@@ -220,7 +216,7 @@ int ts_file_analyze(const char *path, ts_text_stats_t *stats, uint32_t *crc_out,
         return e;
     }
 #else
-    /* Opening a FIFO without a writer must never block pool shutdown. */
+    
     int fd = open(path, O_RDONLY | O_NONBLOCK);
     int error = 0;
     FILE *f = NULL;

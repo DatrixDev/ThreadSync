@@ -1,6 +1,4 @@
-/*
- * circular_queue.c - Ring buffer of fixed-size elements (not thread-safe).
- */
+
 #include "circular_queue.h"
 
 #include <stdlib.h>
@@ -10,7 +8,7 @@ int cq_init(ts_cqueue_t *q, size_t capacity, size_t elem_size)
     memset(q, 0, sizeof *q);
     if (capacity == 0 || elem_size == 0)
         return EINVAL;
-    if (capacity > SIZE_MAX / elem_size) /* multiplication overflow */
+    if (capacity > SIZE_MAX / elem_size) 
         return EOVERFLOW;
     q->data = calloc(capacity, elem_size);
     if (q->data == NULL)
@@ -41,7 +39,7 @@ int cq_push(ts_cqueue_t *q, const void *elem)
     if (q->count == q->capacity)
         return EAGAIN;
     memcpy(q->data + q->tail * q->elem_size, elem, q->elem_size);
-    q->tail = (q->tail + 1) % q->capacity; /* wrap around */
+    q->tail = (q->tail + 1) % q->capacity; 
     q->count++;
     return 0;
 }

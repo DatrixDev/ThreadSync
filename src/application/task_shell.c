@@ -1,11 +1,4 @@
-/*
- * task_shell.c - Command interpreter for the Concurrent Task Processing
- * System. The same commands are used by the interactive CLI shell, by
- * script files (examples/tasks_demo.txt) and by the TUI command line.
- *
- * The shell only calls the thread-safe taskmgr_* API; it never touches the
- * registry directly.
- */
+
 #include "task_shell.h"
 
 #include "logger.h"
@@ -56,7 +49,7 @@ void tshell_help(tshell_out_fn out, void *ctx)
         out(ctx, LINES[i]);
 }
 
-/* ---------------- submit ---------------- */
+
 
 static int parse_u64_arg(const char *text, uint64_t min, uint64_t max, uint64_t *v,
                          const char *what, tshell_out_fn out, void *ctx)
@@ -123,7 +116,7 @@ static tshell_status_t cmd_submit(taskmgr_t *tm, int argc, char **argv, tshell_o
         if (argc == 4 && parse_u64_arg(argv[3], 0, UINT64_MAX, &p.b, "seed", out, ctx) != 0)
             return TSHELL_ERROR;
         break;
-    default: /* text / file / checksum: the rest of the line is one argument */
+    default: 
         if (argc != 3) {
             emit(out, ctx, "Cú pháp: submit %s %s (đặt trong ngoặc kép nếu có khoảng trắng)", argv[1],
                  p.type == TASK_TEXT ? "\"<text>\"" : "<path>");
@@ -165,7 +158,7 @@ static void batch_params(ts_task_type_t type, int i, uint64_t scale, ts_task_par
     case TASK_TEXT:
         ts_strlcpy(p->text, TEXTS[i % 4], sizeof p->text);
         break;
-    default: /* file tasks use the bundled sample */
+    default: 
         ts_strlcpy(p->text, "data/sample.txt", sizeof p->text);
         break;
     }
@@ -207,7 +200,7 @@ static tshell_status_t cmd_batch(taskmgr_t *tm, int argc, char **argv, tshell_ou
     return ok == n ? TSHELL_OK : TSHELL_ERROR;
 }
 
-/* ---------------- queries ---------------- */
+
 
 static tshell_status_t cmd_list(taskmgr_t *tm, int argc, char **argv, tshell_out_fn out,
                                 void *ctx)
@@ -325,7 +318,7 @@ static tshell_status_t cmd_cancel(taskmgr_t *tm, int argc, char **argv, tshell_o
         static const ts_task_status_t WHICH[] = { TASK_PENDING, TASK_QUEUED };
         for (size_t w = 0; w < TS_ARRAY_LEN(WHICH); w++) {
             size_t n;
-            /* Re-list until nothing in that state is left (tasks keep moving). */
+            
             while ((n = taskmgr_list(tm, recs, TS_ARRAY_LEN(recs), 0, false, (int)WHICH[w])) > 0) {
                 size_t done = 0;
                 for (size_t i = 0; i < n; i++)
@@ -490,7 +483,7 @@ tshell_status_t tshell_execute(taskmgr_t *tm, const char *line, tshell_out_fn ou
     return TSHELL_ERROR;
 }
 
-/* ---------------- front ends ---------------- */
+
 
 static void stdout_out(void *ctx, const char *line)
 {
@@ -516,7 +509,7 @@ int tshell_interactive(taskmgr_t *tm)
                 continue;
             }
             printf("\n");
-            break; /* EOF or Ctrl+C */
+            break; 
         }
         if (strchr(line, '\n') == NULL && !feof(stdin)) {
             int c;

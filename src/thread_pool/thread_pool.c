@@ -1,19 +1,4 @@
-/*
- * thread_pool.c - Fixed-size thread pool over a bounded task queue.
- *
- * Two locks, never nested:
- *   queue.lock  - inside ts_task_queue_t (tasks waiting to run);
- *   state_lock  - pool bookkeeping: accepting flag, counters, per-worker
- *                 statistics; also the mutex of `idle_cv`.
- * A worker holds neither lock while it executes a task, and no thread holds
- * state_lock while it blocks on the queue, so a full queue can never block
- * the workers that would empty it.
- *
- * Task accounting: `submitted` is incremented BEFORE the task is pushed, so
- * a worker can never finish a task that is not yet counted; if the push
- * fails the increment is undone. The pool is idle when
- *     completed + failed + discarded == submitted.
- */
+
 #include "thread_pool.h"
 
 #include "logger.h"
@@ -53,7 +38,7 @@ struct ts_thread_pool {
     uint64_t        created_ns;
     ts_pool_worker_stats_t stats[TS_POOL_MAX_WORKERS];
 
-    atomic_bool     discard_mode;   /* IMMEDIATE shutdown in progress */
+    atomic_bool     discard_mode;   
     ts_discard_fn   on_discard;
     void           *discard_ctx;
 };
@@ -88,9 +73,9 @@ static void *worker_main(void *p)
         monitor_set_state(ctx->info.monitor_id, TS_THREAD_WAITING, "Đang chờ tác vụ");
 
         ts_task_item_t item;
-        /* Blocks on the queue's not_empty condition variable: no polling. */
+        
         if (tq_pop(&pool->queue, &item, true) == TQ_CLOSED)
-            break; /* queue closed and empty: graceful exit */
+            break; 
 
         uint64_t start = ts_now_ns();
         uint64_t waited = start - item.enqueue_ns;
@@ -116,7 +101,7 @@ static void *worker_main(void *p)
         monitor_set_state(ctx->info.monitor_id, TS_THREAD_RUNNING, "Đang chạy tác vụ #%llu",
                           (unsigned long long)item.tag);
 
-        int rc = item.fn(item.arg, item.tag, &ctx->info); /* no pool lock held */
+        int rc = item.fn(item.arg, item.tag, &ctx->info); 
         uint64_t exec = ts_now_ns() - start;
         monitor_add_ops(ctx->info.monitor_id, 1);
 
@@ -131,7 +116,7 @@ static void *worker_main(void *p)
             pool->stats[idx].tasks_failed++;
         }
         if (idle_locked(pool))
-            ts_cond_broadcast(&pool->idle_cv); /* wake pool_wait_idle() callers */
+            ts_cond_broadcast(&pool->idle_cv); 
         ts_unlock(&pool->state_lock);
     }
 
@@ -185,7 +170,7 @@ int pool_create(ts_thread_pool_t **out, const ts_pool_config_t *cfg)
         pool->stats[i].state = POOL_WORKER_STARTING;
         rc = pthread_create(&pool->threads[i], NULL, worker_main, ctx);
         if (rc != 0) {
-            /* All or nothing: stop the workers already started. */
+            
             LOG_ERROR(MOD, "pthread_create thất bại ở luồng %d (lỗi %d)", i + 1, rc);
             tq_close(&pool->queue);
             for (int k = 0; k < i; k++)
@@ -222,16 +207,16 @@ int pool_submit(ts_thread_pool_t *pool, ts_task_fn fn, void *arg, uint64_t tag, 
         ts_unlock(&pool->state_lock);
         return ECANCELED;
     }
-    pool->submitted++; /* counted before it can possibly run */
+    pool->submitted++; 
     ts_unlock(&pool->state_lock);
 
     ts_task_item_t item = { fn, arg, tag, 0 };
-    tq_status_t st = tq_push(&pool->queue, &item, block); /* may block: no lock held */
+    tq_status_t st = tq_push(&pool->queue, &item, block); 
     if (st == TQ_OK)
         return 0;
 
     ts_lock(&pool->state_lock);
-    pool->submitted--; /* undo: the task never entered the queue */
+    pool->submitted--; 
     if (st == TQ_CLOSED)
         pool->rejected++;
     if (idle_locked(pool))
@@ -271,25 +256,25 @@ int pool_shutdown(ts_thread_pool_t *pool, pool_shutdown_mode_t mode)
         while (!pool->stopped)
             ts_cond_wait(&pool->idle_cv, &pool->state_lock);
         ts_unlock(&pool->state_lock);
-        return 0; /* idempotent */
+        return 0; 
     }
     if (mode == POOL_SHUTDOWN_IMMEDIATE)
         atomic_store(&pool->discard_mode, true);
-    pool->accepting = false; /* 1. stop accepting new tasks */
+    pool->accepting = false; 
     ts_unlock(&pool->state_lock);
 
     if (mode == POOL_SHUTDOWN_IMMEDIATE) {
-        /* 2a. queued tasks are handed to on_discard instead of running */
+        
         LOG_INFO(MOD, "Dừng ngay, sẽ hủy các tác vụ còn trong hàng");
     } else {
         LOG_INFO(MOD, "Dừng an toàn, đang hoàn tất %zu tác vụ còn trong hàng", tq_size(&pool->queue));
     }
-    tq_close(&pool->queue); /* 2. wake idle workers; they exit once the queue is empty */
+    tq_close(&pool->queue); 
     for (int i = 0; i < pool->nthreads; i++)
-        TS_PT_CHECK(pthread_join(pool->threads[i], NULL)); /* 3. join every worker */
+        TS_PT_CHECK(pthread_join(pool->threads[i], NULL)); 
 
     ts_lock(&pool->state_lock);
-    /* A producer woken by close may still be undoing its reservation. */
+    
     while (!idle_locked(pool))
         ts_cond_wait(&pool->idle_cv, &pool->state_lock);
     pool->stopped = true;
@@ -305,8 +290,8 @@ void pool_destroy(ts_thread_pool_t *pool)
 {
     if (pool == NULL)
         return;
-    pool_shutdown(pool, POOL_SHUTDOWN_GRACEFUL); /* no-op if already stopped */
-    /* All workers are joined: nobody can touch the pool any more. */
+    pool_shutdown(pool, POOL_SHUTDOWN_GRACEFUL); 
+    
     tq_destroy(&pool->queue);
     TS_PT_CHECK(pthread_cond_destroy(&pool->idle_cv));
     TS_PT_CHECK(pthread_mutex_destroy(&pool->state_lock));
@@ -317,7 +302,7 @@ void pool_destroy(ts_thread_pool_t *pool)
 
 void pool_snapshot(ts_thread_pool_t *pool, ts_pool_snapshot_t *out)
 {
-    tq_get_stats(&pool->queue, &out->queue); /* queue lock taken alone */
+    tq_get_stats(&pool->queue, &out->queue); 
     ts_lock(&pool->state_lock);
     out->workers = pool->nthreads;
     out->accepting = pool->accepting;

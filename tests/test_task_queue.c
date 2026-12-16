@@ -1,8 +1,4 @@
-/*
- * test_task_queue.c - circular buffer and bounded blocking task queue:
- * FIFO order, capacity limits, no lost / duplicated items under concurrency,
- * and close() waking every blocked producer and consumer.
- */
+
 #include "test_framework.h"
 
 #include "circular_queue.h"
@@ -25,7 +21,7 @@ static void test_circular_queue(void)
     cq_pop(&q, &v);
     TF_CHECK(v == 1, "FIFO: first pop returns 1");
     v = 5;
-    cq_push(&q, &v); /* wraps around the end of the array */
+    cq_push(&q, &v); 
     int order[4], good = 1;
     for (int i = 0; i < 4; i++) {
         cq_pop(&q, &order[i]);
@@ -127,7 +123,7 @@ static void test_queue_concurrent(void)
     }
     for (int i = 0; i < PRODUCERS; i++)
         pthread_join(pt[i], NULL);
-    tq_close(&q); /* consumers drain the rest, then see TQ_CLOSED */
+    tq_close(&q); 
     long consumed = 0;
     for (int i = 0; i < CONSUMERS; i++) {
         pthread_join(ct[i], NULL);
@@ -172,7 +168,7 @@ static void test_queue_close_wakes(void)
     tq_init(&q, 1);
     pthread_t t;
     blocker_t b = { &q, TQ_OK, false };
-    pthread_create(&t, NULL, blocker, &b); /* blocks: queue empty */
+    pthread_create(&t, NULL, blocker, &b); 
     ts_sleep_ms(50);
     tq_close(&q);
     pthread_join(t, NULL);
@@ -181,9 +177,9 @@ static void test_queue_close_wakes(void)
 
     tq_init(&q, 1);
     ts_task_item_t it = { dummy_task, NULL, 1, 0 };
-    tq_push(&q, &it, true); /* now full */
+    tq_push(&q, &it, true); 
     blocker_t p = { &q, TQ_OK, true };
-    pthread_create(&t, NULL, blocker, &p); /* blocks: queue full */
+    pthread_create(&t, NULL, blocker, &p); 
     ts_sleep_ms(50);
     tq_close(&q);
     pthread_join(t, NULL);

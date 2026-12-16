@@ -1,10 +1,4 @@
-/*
- * platform.c - POSIX portability helpers (time, sleep, CPU count, files).
- *
- * The #if TS_HOST_IS_WINDOWS branches exist only so that the project can be
- * compiled and unit-tested on the Windows development machine (MinGW-w64 +
- * winpthreads). On NetBSD only the POSIX branches are compiled.
- */
+
 #include "platform.h"
 
 #include "common.h"
@@ -39,8 +33,7 @@ void ts_sleep_ns(uint64_t ns)
     struct timespec rem;
     req.tv_sec = (time_t)(ns / TS_NS_PER_SEC);
     req.tv_nsec = (long)(ns % TS_NS_PER_SEC);
-    /* nanosleep() returns early with EINTR when a signal arrives: continue
-     * with the remaining time so the requested duration is respected. */
+    
     while (nanosleep(&req, &rem) != 0) {
         if (errno != EINTR)
             break;
@@ -79,7 +72,7 @@ int ts_cpu_count(void)
 #endif
 }
 
-/* Creates a directory (one level) if it does not exist yet. */
+
 int ts_ensure_dir(const char *path)
 {
     struct stat st;
@@ -114,7 +107,7 @@ const char *ts_strerror(int err, char *buf, size_t len)
     if (strerror_s(buf, len, err) != 0)
         snprintf(buf, len, "lỗi %d", err);
 #else
-    /* XSI-compliant strerror_r (int return) with _POSIX_C_SOURCE=200809L. */
+    
     if (strerror_r(err, buf, len) != 0)
         snprintf(buf, len, "lỗi %d", err);
 #endif

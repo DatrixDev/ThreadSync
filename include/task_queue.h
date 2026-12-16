@@ -1,14 +1,4 @@
-/*
- * task_queue.h - Thread-safe bounded task queue (Module 10).
- *
- * A circular queue protected by one mutex and two condition variables:
- *   not_empty - consumers (worker threads) wait here while the queue is empty;
- *   not_full  - producers (submitters) wait here while the queue is full.
- * Waiting threads sleep inside pthread_cond_wait(): there is no polling and
- * no busy waiting. tq_close() wakes everybody: producers then fail with
- * TQ_CLOSED, consumers keep draining the remaining items and receive
- * TQ_CLOSED only once the queue is empty (graceful shutdown semantics).
- */
+
 #ifndef TS_TASK_QUEUE_H
 #define TS_TASK_QUEUE_H
 
@@ -17,21 +7,21 @@
 
 struct ts_worker_info;
 
-/* A task is a function pointer plus an opaque argument and a numeric tag. */
+
 typedef int (*ts_task_fn)(void *arg, uint64_t tag, const struct ts_worker_info *worker);
 
 typedef struct {
     ts_task_fn fn;
     void      *arg;
     uint64_t   tag;
-    uint64_t   enqueue_ns;   /* set by tq_push(): used for waiting time */
+    uint64_t   enqueue_ns;   
 } ts_task_item_t;
 
 typedef enum {
     TQ_OK = 0,
-    TQ_FULL,      /* non-blocking push on a full queue  */
-    TQ_EMPTY,     /* non-blocking pop on an empty queue */
-    TQ_CLOSED     /* queue closed (and empty for pop)   */
+    TQ_FULL,      
+    TQ_EMPTY,     
+    TQ_CLOSED     
 } tq_status_t;
 
 typedef struct {
@@ -43,8 +33,8 @@ typedef struct {
     uint64_t        total_pushed;
     uint64_t        total_popped;
     size_t          high_water;
-    uint64_t        producer_waits;  /* pushes that had to block */
-    uint64_t        consumer_waits;  /* pops that had to block   */
+    uint64_t        producer_waits;  
+    uint64_t        consumer_waits;  
 } ts_task_queue_t;
 
 typedef struct {
@@ -56,7 +46,7 @@ typedef struct {
     uint64_t producer_waits;
     uint64_t consumer_waits;
     bool     closed;
-    int      peek_count;                     /* first items, head first */
+    int      peek_count;                     
     uint64_t peek_tags[TS_MONITOR_MAX_CELLS];
 } tq_stats_t;
 
@@ -68,4 +58,4 @@ void        tq_close(ts_task_queue_t *q);
 size_t      tq_size(ts_task_queue_t *q);
 void        tq_get_stats(ts_task_queue_t *q, tq_stats_t *out);
 
-#endif /* TS_TASK_QUEUE_H */
+#endif 

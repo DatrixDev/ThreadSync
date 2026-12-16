@@ -1,8 +1,4 @@
-/*
- * modules.c - Registry of the 14 menu entries. Every front-end (CLI
- * subcommands, CLI numbered menu, curses TUI) uses this single table, so the
- * parameters, their limits and the code that runs a demo are defined once.
- */
+
 #include "modules.h"
 
 #include "benchmark.h"
@@ -28,7 +24,7 @@
 
 #define MOD "Modules"
 
-/* ---------------- choice lists ---------------- */
+
 
 static const char *const CH_WORKLOAD[] = { "sum", "primes", "blocks" };
 static const char *const CH_SCHEDULE[] = { "static", "dynamic" };
@@ -48,7 +44,7 @@ static const char *const CH_LEVEL[] = { "debug", "info", "warn", "error" };
 #define P_CHOICE(k, l, ch, d, h) \
     { k, l, TS_PARAM_CHOICE, 0, (long)TS_ARRAY_LEN(ch) - 1, d, 1, ch, (int)TS_ARRAY_LEN(ch), h }
 
-/* ---------------- 1. thread management ---------------- */
+
 
 static const ts_param_def_t P_THREADS[] = {
     P_INT("threads", "Số luồng", 1, TS_MAX_DEMO_THREADS, 8, 1, "Số luồng xử lý cần tạo"),
@@ -76,7 +72,7 @@ static int run_threads(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 2. single vs multi-thread ---------------- */
+
 
 static const ts_param_def_t P_COMPUTE[] = {
     P_CHOICE("workload", "Loại công việc", CH_WORKLOAD, 1,
@@ -108,7 +104,7 @@ static int run_compute(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 3. race condition ---------------- */
+
 
 static const ts_param_def_t P_RACE[] = {
     P_CHOICE("scenario", "Tình huống", CH_SCENARIO, 0, "counter là bộ đếm, inventory là tồn kho, bank là số dư"),
@@ -137,7 +133,7 @@ static int run_race(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 4. mutex ---------------- */
+
 
 static const ts_param_def_t P_MUTEX[] = {
     P_INT("threads", "Số luồng", 1, TS_MAX_DEMO_THREADS, 6, 1, ""),
@@ -164,7 +160,7 @@ static int run_mutex(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 5. semaphore ---------------- */
+
 
 static const ts_param_def_t P_SEM[] = {
     P_INT("threads", "Số luồng", 1, TS_MAX_DEMO_THREADS, 10, 1, ""),
@@ -191,7 +187,7 @@ static int run_sem(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 6. condition variable ---------------- */
+
 
 static const ts_param_def_t P_CV[] = {
     P_INT("waiters", "Số luồng chờ", 1, 32, 4, 1, ""),
@@ -219,7 +215,7 @@ static int run_cv(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 7. producer-consumer ---------------- */
+
 
 static const ts_param_def_t P_PC[] = {
     P_INT("producers", "Số luồng tạo", 1, 32, 3, 1, ""),
@@ -249,7 +245,7 @@ static int run_pc(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 8. reader-writer ---------------- */
+
 
 static const ts_param_def_t P_RW[] = {
     P_INT("readers", "Số luồng đọc", 0, 32, 6, 1, ""),
@@ -278,7 +274,7 @@ static int run_rw(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 9. deadlock ---------------- */
+
 
 static const ts_param_def_t P_DL[] = {
     P_CHOICE("strategy", "Chiến lược", CH_DL, 0,
@@ -307,7 +303,7 @@ static int run_dl(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 10. thread pool ---------------- */
+
 
 static const ts_param_def_t P_POOL[] = {
     P_INT("workers", "Số luồng xử lý", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
@@ -335,7 +331,7 @@ static int run_pool(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 11. concurrent task processing system ---------------- */
+
 
 const ts_param_def_t TS_TASK_SYSTEM_PARAMS[] = {
     P_INT("workers", "Số luồng xử lý", 1, TS_POOL_MAX_WORKERS, 4, 1, ""),
@@ -372,9 +368,7 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
     report_header(rep, "Phiên chạy tệp lệnh");
     char batch[48], cancel1[32], cancel2[32];
     snprintf(batch, sizeof batch, "batch %ld mixed", demo);
-    /* ids are deterministic: 1..demo = batch, demo+1 = file, demo+2 = text.
-     * The last batch tasks are probably still queued, so they can be
-     * cancelled; if a worker already started one, cancel reports EBUSY. */
+    
     snprintf(cancel1, sizeof cancel1, "cancel %ld", demo);
     snprintf(cancel2, sizeof cancel2, "cancel %ld", demo > 1 ? demo - 1 : demo);
     const char *script[] = { batch, "submit file data/does-not-exist.txt",
@@ -399,7 +393,7 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
     taskmgr_get_stats(tm, &st);
     ts_task_record_t missing;
     bool failed_found = false;
-    uint64_t missing_id = st.submitted >= 2 ? st.submitted - 1 : 0; /* the bad file task */
+    uint64_t missing_id = st.submitted >= 2 ? st.submitted - 1 : 0; 
     if (missing_id > 0 && taskmgr_get(tm, missing_id, &missing) == 0)
         failed_found = missing.status == TASK_FAILED || missing.status == TASK_CANCELLED;
 
@@ -420,7 +414,7 @@ static int run_tasks(const ts_param_values_t *v, ts_report_t *rep)
     return 0;
 }
 
-/* ---------------- 12. benchmark ---------------- */
+
 
 static const ts_param_def_t P_BENCH[] = {
     P_CHOICE("preset", "Cấu hình công việc", CH_PRESET, 0, "quick đo nhanh, full dùng bộ dữ liệu lớn"),
@@ -460,7 +454,7 @@ static int run_bench(const ts_param_values_t *v, ts_report_t *rep)
     return rc;
 }
 
-/* ---------------- 13. system information ---------------- */
+
 
 static const char *const D_SYS[] = {
     "Xem hệ điều hành, CPU, trình biên dịch và các đặc tính POSIX.",
@@ -473,7 +467,7 @@ static int run_sysinfo(const ts_param_values_t *v, ts_report_t *rep)
     return 0;
 }
 
-/* ---------------- 14. logs ---------------- */
+
 
 static const ts_param_def_t P_LOGS[] = {
     P_INT("lines", "Số dòng hiển thị", 1, 1000, 40, 10, ""),
@@ -497,7 +491,7 @@ static int run_logs(const ts_param_values_t *v, ts_report_t *rep)
               (unsigned long long)logger_total_count(TS_LOG_INFO),
               (unsigned long long)logger_total_count(TS_LOG_WARN),
               (unsigned long long)logger_total_count(TS_LOG_ERROR));
-    /* The module run itself logs one line: hide it when it is the only one. */
+    
     if (n > 1 || (n == 1 && strcmp(entries[0].module, MOD) != 0)) {
         report_header(rep, "Nhật ký gần đây trong phiên");
         for (size_t i = 0; i < n; i++)
@@ -511,7 +505,7 @@ static int run_logs(const ts_param_values_t *v, ts_report_t *rep)
         if (fp == NULL) {
             report_line(rep, RPT_WARN, "Chưa có tệp nhật ký");
         } else {
-            /* keep the last `want` lines in a small ring of strings */
+            
             size_t cap = want > 200 ? 200 : want, count = 0, head = 0;
             char (*ring)[TS_REPORT_TEXT_LEN] = calloc(cap, sizeof *ring);
             char line[512];
@@ -535,7 +529,7 @@ static int run_logs(const ts_param_values_t *v, ts_report_t *rep)
     return 0;
 }
 
-/* ---------------- table ---------------- */
+
 
 #define PARAMS(p) p, (int)TS_ARRAY_LEN(p)
 

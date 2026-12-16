@@ -1,10 +1,4 @@
-/*
- * task_queue.c - Bounded, thread-safe task queue (mutex + 2 condvars).
- *
- * Invariants protected by `lock`: the ring contents and indices, `closed`
- * and all statistics. Every wait is a pthread_cond_wait() inside a while loop
- * that re-checks the predicate, so spurious wakeups are harmless.
- */
+
 #include "task_queue.h"
 
 #include "platform.h"
@@ -37,8 +31,7 @@ fail_ring:
 
 void tq_destroy(ts_task_queue_t *q)
 {
-    /* Caller guarantees that no thread uses the queue any more (all workers
-     * joined), otherwise destroying a condvar with waiters is undefined. */
+    
     TS_PT_CHECK(pthread_cond_destroy(&q->not_full));
     TS_PT_CHECK(pthread_cond_destroy(&q->not_empty));
     TS_PT_CHECK(pthread_mutex_destroy(&q->lock));
@@ -54,7 +47,7 @@ tq_status_t tq_push(ts_task_queue_t *q, const ts_task_item_t *item, bool block)
             return TQ_FULL;
         }
         q->producer_waits++;
-        while (!q->closed && cq_is_full(&q->ring)) /* back-pressure */
+        while (!q->closed && cq_is_full(&q->ring)) 
             ts_cond_wait(&q->not_full, &q->lock);
     }
     if (q->closed) {
@@ -67,7 +60,7 @@ tq_status_t tq_push(ts_task_queue_t *q, const ts_task_item_t *item, bool block)
     q->total_pushed++;
     if (cq_count(&q->ring) > q->high_water)
         q->high_water = cq_count(&q->ring);
-    ts_cond_signal(&q->not_empty); /* one item -> wake one worker */
+    ts_cond_signal(&q->not_empty); 
     ts_unlock(&q->lock);
     return TQ_OK;
 }
@@ -81,16 +74,16 @@ tq_status_t tq_pop(ts_task_queue_t *q, ts_task_item_t *out, bool block)
             return TQ_EMPTY;
         }
         q->consumer_waits++;
-        while (cq_is_empty(&q->ring) && !q->closed) /* sleep, no polling */
+        while (cq_is_empty(&q->ring) && !q->closed) 
             ts_cond_wait(&q->not_empty, &q->lock);
     }
-    if (cq_is_empty(&q->ring)) { /* closed and fully drained */
+    if (cq_is_empty(&q->ring)) { 
         ts_unlock(&q->lock);
         return TQ_CLOSED;
     }
     cq_pop(&q->ring, out);
     q->total_popped++;
-    ts_cond_signal(&q->not_full); /* one slot freed -> wake one producer */
+    ts_cond_signal(&q->not_full); 
     ts_unlock(&q->lock);
     return TQ_OK;
 }
@@ -99,8 +92,7 @@ void tq_close(ts_task_queue_t *q)
 {
     ts_lock(&q->lock);
     q->closed = true;
-    /* Everybody must re-evaluate its predicate: producers fail, consumers
-     * drain what is left and then see TQ_CLOSED. */
+    
     ts_cond_broadcast(&q->not_empty);
     ts_cond_broadcast(&q->not_full);
     ts_unlock(&q->lock);

@@ -1,14 +1,4 @@
-/*
- * semaphore_demo.c - Module 5: Semaphore Synchronization.
- *
- * A counting semaphore initialised to R represents R free resources:
- *   sem_wait()  -> take one resource (blocks while the count is 0)
- *   sem_post()  -> give it back (wakes one blocked thread)
- * The semaphore only COUNTS free resources; WHICH concrete unit a thread
- * gets is decided under a separate mutex (slot table). After sem_wait()
- * succeeds a free slot is guaranteed to exist; the code checks it anyway and
- * counts any inconsistency as an error.
- */
+
 #include "semaphore_demo.h"
 
 #include "logger.h"
@@ -54,9 +44,9 @@ int semdemo_validate(const semdemo_config_t *cfg, char *err, size_t errlen)
 }
 
 typedef struct {
-    sem_t           sem;          /* counts free resources              */
-    pthread_mutex_t slot_lock;    /* protects slot_owner / slot_uses    */
-    int             slot_owner[TS_MAX_RESOURCES]; /* logical id, 0 = free */
+    sem_t           sem;          
+    pthread_mutex_t slot_lock;    
+    int             slot_owner[TS_MAX_RESOURCES]; 
     long            slot_uses[TS_MAX_RESOURCES];
     int             resources;
     int             threads;
@@ -82,8 +72,7 @@ typedef struct {
     uint64_t      wait_max;
 } sem_worker_t;
 
-/* Publishes "R0:T03 R1:free ..." lines (6 resources per line). Called with
- * slot_lock held; the monitor lock is a leaf lock, so this order is safe. */
+
 static void publish_view_locked(sem_shared_t *sh)
 {
     for (int line = 0; line * 6 < sh->resources; line++) {
@@ -125,7 +114,7 @@ static void *sem_worker(void *p)
         if (ts_cancel_requested())
             break;
         uint64_t t0 = ts_now_ns();
-        /* Try first without blocking to measure contention. */
+        
         if (ts_sem_trywait(&sh->sem) == 0) {
             w->immediate++;
         } else {
@@ -134,7 +123,7 @@ static void *sem_worker(void *p)
             ts_atomic_max_int(&sh->max_waiting, nw);
             monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "sem_wait(): đã hết tài nguyên rảnh");
             publish_gauges(sh);
-            ts_sem_wait(&sh->sem); /* blocks until another thread calls sem_post() */
+            ts_sem_wait(&sh->sem); 
             atomic_fetch_sub(&sh->waiting, 1);
         }
         uint64_t waited = ts_now_ns() - t0;
@@ -166,7 +155,7 @@ static void *sem_worker(void *p)
         publish_gauges(sh);
         LOG_DEBUG(MOD, "Nhận R%d sau %.2f ms", slot, ts_ns_to_ms(waited));
         uint64_t b0 = ts_now_ns();
-        ts_pause_ms((uint64_t)sh->hold_ms); /* simulated use of the resource */
+        ts_pause_ms((uint64_t)sh->hold_ms); 
         atomic_fetch_add(&sh->busy_ns, (long long)(ts_now_ns() - b0));
 
         ts_lock(&sh->slot_lock);
@@ -175,7 +164,7 @@ static void *sem_worker(void *p)
         publish_view_locked(sh);
         ts_unlock(&sh->slot_lock);
         atomic_fetch_sub(&sh->active, 1);
-        ts_sem_post(&sh->sem); /* release: one waiting thread may proceed */
+        ts_sem_post(&sh->sem); 
         publish_gauges(sh);
         monitor_add_ops(w->monitor_id, 1);
         monitor_add_progress(1);
@@ -208,7 +197,7 @@ int semdemo_run(const semdemo_config_t *cfg, semdemo_result_t *res)
         free(tids);
         return ENOMEM;
     }
-    /* pshared = 0: the semaphore is shared between threads of this process. */
+    
     if (sem_init(&sh->sem, 0, (unsigned)cfg->resources) != 0) {
         int e = errno;
         LOG_ERROR(MOD, "sem_init thất bại: errno %d", e);
@@ -311,7 +300,7 @@ int semdemo_self_test(char *msg, size_t len)
     if (ts_sem_trywait(&s) != 0) failures++;
     if (ts_sem_trywait(&s) != 0) failures++;
     errno = 0;
-    if (ts_sem_trywait(&s) == 0 || errno != EAGAIN) failures++; /* must report EAGAIN */
+    if (ts_sem_trywait(&s) == 0 || errno != EAGAIN) failures++; 
     if (sem_post(&s) != 0) failures++;
     int v = -1;
     if (sem_getvalue(&s, &v) != 0 || v != 1) failures++;

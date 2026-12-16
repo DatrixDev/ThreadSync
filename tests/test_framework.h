@@ -1,16 +1,4 @@
-/*
- * test_framework.h - Minimal unit test helpers for ThreadSync.
- *
- *   TF_CHECK(cond, fmt, ...)   prints [PASS] or [FAIL] and counts it
- *   tf_begin(name, seconds)    starts a WATCHDOG thread: if the test binary
- *                              is still running after `seconds`, it prints a
- *                              FAIL line and terminates the process with
- *                              _Exit(3). A deadlocked test therefore never
- *                              hangs the test run.
- *   tf_end()                   prints the summary, returns the exit status
- *
- * Header-only on purpose: every test binary includes it exactly once.
- */
+
 #ifndef TS_TEST_FRAMEWORK_H
 #define TS_TEST_FRAMEWORK_H
 
@@ -80,7 +68,7 @@ static void tf_begin(const char *name, int timeout_s)
     tf_name = name;
     tf_timeout_s = timeout_s;
     setvbuf(stdout, NULL, _IOLBF, 0);
-    logger_init(NULL); /* memory only: tests do not touch logs/ */
+    logger_init(NULL); 
     logger_set_level(TS_LOG_SINK_CONSOLE, TS_LOG_OFF);
     logger_set_level(TS_LOG_SINK_MEMORY, TS_LOG_DEBUG);
     logger_set_thread_name("Test");
@@ -101,4 +89,4 @@ static int tf_end(void)
     return tf_failed == 0 ? 0 : 1;
 }
 
-#endif /* TS_TEST_FRAMEWORK_H */
+#endif 

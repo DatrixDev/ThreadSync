@@ -1,21 +1,4 @@
-/*
- * mutex_demo.c - Module 4: Mutex Synchronization.
- *
- * Why a mutex: the critical section reads the shared ledger, works for a
- * while and writes the new value back. If two threads are inside at the same
- * time they both read the same old value and one update is lost. A mutex
- * guarantees MUTUAL EXCLUSION: at most one thread executes the critical
- * section; the others block inside pthread_mutex_lock() (they do not spin).
- *
- * Instrumentation:
- *   occupancy      - atomic counter incremented on entry, decremented on exit;
- *                    its maximum must be 1 when the mutex is used;
- *   wait time      - measured from the lock request to the acquisition;
- *   trylock fails  - pthread_mutex_trylock() returned EBUSY (contention).
- * The ledger value is a C11 atomic accessed with relaxed load/store only so
- * that mode NONE (no mutex) has no undefined behaviour; with the mutex, the
- * lock/unlock pair already provides all the ordering that is needed.
- */
+
 #include "mutex_demo.h"
 
 #include "logger.h"
@@ -71,16 +54,16 @@ int mtx_validate(const mtx_config_t *cfg, char *err, size_t errlen)
 }
 
 typedef struct {
-    pthread_mutex_t lock;          /* the mutex under study            */
+    pthread_mutex_t lock;          
     mtx_mode_t      mode;
     int             iterations;
     int             hold_us;
     int             think_us;
-    atomic_long     ledger;        /* shared resource                  */
-    atomic_int      occupancy;     /* threads inside the critical sect.*/
+    atomic_long     ledger;        
+    atomic_int      occupancy;     
     atomic_int      max_occupancy;
     atomic_long     overlaps;
-    atomic_int      waiting;       /* threads blocked in lock()        */
+    atomic_int      waiting;       
     atomic_long     fallback_locks;
 } mtx_shared_t;
 
@@ -108,9 +91,9 @@ static void acquire(mtx_worker_t *w)
                 break;
             if (rc != EBUSY)
                 TS_FATAL("pthread_mutex_trylock thất bại: %d", rc);
-            w->stat.try_failures++; /* lock busy: contention */
+            w->stat.try_failures++; 
             if (++attempts >= TRYLOCK_MAX_ATTEMPTS) {
-                /* Give up retrying and block: avoids an endless retry loop. */
+                
                 atomic_fetch_add(&sh->fallback_locks, 1);
                 monitor_set_state(w->monitor_id, TS_THREAD_WAITING,
                                   "trylock thất bại %d lần, chuyển sang lock()", attempts);
@@ -118,10 +101,10 @@ static void acquire(mtx_worker_t *w)
                 break;
             }
             monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "trylock trả EBUSY (%d), đang làm việc khác", attempts);
-            ts_sleep_us(100); /* "Công việc khác" before the next attempt */
+            ts_sleep_us(100); 
         }
     }
-    /* MTX_MODE_NONE: no synchronization at all */
+    
 }
 
 static void *mtx_worker(void *p)
@@ -141,7 +124,7 @@ static void *mtx_worker(void *p)
             w->stat.wait_ns_max = waited;
         monitor_add_wait(w->monitor_id, waited);
 
-        /* ---------------- critical section begins ---------------- */
+        
         int inside = atomic_fetch_add(&sh->occupancy, 1) + 1;
         ts_atomic_max_int(&sh->max_occupancy, inside);
         if (inside > 1)
@@ -156,10 +139,10 @@ static void *mtx_worker(void *p)
         LOG_DEBUG(MOD, "Nhận tài nguyên sau %.3f ms (số dư=%ld)", ts_ns_to_ms(waited),
                   value);
         if (sh->hold_us > 0)
-            ts_sleep_us((uint64_t)sh->hold_us); /* simulated work while holding the lock */
+            ts_sleep_us((uint64_t)sh->hold_us); 
         atomic_store_explicit(&sh->ledger, value + 1, memory_order_relaxed);
         atomic_fetch_sub(&sh->occupancy, 1);
-        /* ---------------- critical section ends ------------------ */
+        
 
         if (sh->mode != MTX_MODE_NONE) {
             monitor_set_note(0, "Mutex đang rảnh");
@@ -192,8 +175,7 @@ static int run_mode(const mtx_config_t *cfg, mtx_mode_t mode, mtx_run_t *out)
         free(tids);
         return ENOMEM;
     }
-    /* Error-checking mutex: unlocking a mutex we do not own, or relocking it,
-     * returns an error instead of silently corrupting state. */
+    
     pthread_mutexattr_t attr;
     TS_PT_CHECK(pthread_mutexattr_init(&attr));
     TS_PT_CHECK(pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK));

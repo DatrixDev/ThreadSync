@@ -1,20 +1,4 @@
-/*
- * reader_writer.c - Module 8: Reader-Writer problem.
- *
- * pthread_rwlock_t rules:
- *   - pthread_rwlock_rdlock(): shared access, any number of readers at once,
- *     blocks while a writer holds the lock;
- *   - pthread_rwlock_wrlock(): exclusive access, blocks while any reader or
- *     writer holds the lock.
- * Readers first try the non-blocking variant (tryrdlock / trywrlock) so that
- * contention can be counted, then block with the normal call.
- *
- * Invariant of the shared database: records[i] == version for every i. A
- * writer updates the records one by one and pauses in the middle, so a reader
- * running at the same time as a writer would see a mix of old and new values
- * (inconsistent read). Atomic occupancy counters double-check the exclusion
- * rules; both checks must report zero violations.
- */
+
 #include "reader_writer.h"
 
 #include "logger.h"
@@ -76,7 +60,7 @@ typedef struct {
     rw_lock_kind_t   kind;
     pthread_rwlock_t rw;
     pthread_mutex_t  mtx;
-    /* shared database: protected by rw (or mtx in mutex mode) */
+    
     uint64_t         version;
     uint64_t         records[RW_RECORDS];
     int              ops;
@@ -165,7 +149,7 @@ static void do_read(rw_worker_t *w)
     int readers = atomic_fetch_add(&sh->active_readers, 1) + 1;
     ts_atomic_max_int(&sh->max_readers, readers);
     if (atomic_load(&sh->active_writers) != 0)
-        atomic_fetch_add(&sh->violations, 1); /* reader together with a writer */
+        atomic_fetch_add(&sh->violations, 1); 
     monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "Đang đọc (%d luồng đọc đồng thời)", readers);
     publish(sh);
 
@@ -186,13 +170,12 @@ static void do_write(rw_worker_t *w)
     rw_shared_t *sh = w->sh;
     int writers = atomic_fetch_add(&sh->active_writers, 1) + 1;
     if (writers != 1 || atomic_load(&sh->active_readers) != 0)
-        atomic_fetch_add(&sh->violations, 1); /* writer must be alone */
+        atomic_fetch_add(&sh->violations, 1); 
     uint64_t next = sh->version + 1;
     monitor_set_state(w->monitor_id, TS_THREAD_CRITICAL, "Đang ghi phiên bản %llu (độc quyền)",
                       (unsigned long long)next);
     publish(sh);
-    /* Update half, pause, update the rest: without exclusion a reader would
-     * observe a half-written database. */
+    
     for (int i = 0; i < RW_RECORDS / 2; i++)
         sh->records[i] = next;
     if (sh->write_us > 0)
@@ -277,7 +260,7 @@ static int run_kind(const rw_config_t *cfg, rw_lock_kind_t kind, rw_run_t *out)
 
     LOG_INFO(MOD, "%s: %d luồng đọc, %d luồng ghi, mỗi luồng %d thao tác", rw_lock_name(kind), cfg->readers,
              cfg->writers, cfg->ops);
-    /* Interleave creation so writers do not all start first or last. */
+    
     int ri = 0, wi = 0, created = 0;
     uint64_t t0 = ts_now_ns();
     for (int i = 0; i < n; i++) {

@@ -1,14 +1,4 @@
-/*
- * benchmark.h - Module 12: Performance Benchmark.
- *
- * Suites: single vs multi-thread compute (array sum, prime counting), counter
- * synchronization (mutex vs C11 atomic), thread pool vs thread-per-task, and
- * producer-consumer throughput. Each configuration is executed once as a
- * warm-up and then `runs` times; mean/min/max/stddev are computed from the
- * measured runs only. Input generation, logging and UI updates are outside
- * the timed region. Results are exported to CSV. No number is ever invented:
- * every value in a row comes from a measurement taken during that run.
- */
+
 #ifndef TS_BENCHMARK_H
 #define TS_BENCHMARK_H
 
@@ -34,7 +24,7 @@ typedef struct {
     long     counter_ops;
     long     pool_tasks;
     long     pc_items;
-    char     csv_path[256];   /* empty: results/benchmark_<timestamp>.csv */
+    char     csv_path[256];   
     bool     write_csv;
 } bench_config_t;
 
@@ -76,4 +66,4 @@ int  bench_run(const bench_config_t *cfg, bench_result_t *res);
 int  bench_write_csv(const bench_result_t *res, const char *path);
 void bench_report(const bench_config_t *cfg, const bench_result_t *res, ts_report_t *rep);
 
-#endif /* TS_BENCHMARK_H */
+#endif 

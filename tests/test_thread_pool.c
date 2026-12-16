@@ -1,8 +1,4 @@
-/*
- * test_thread_pool.c - Module 10: exactly-once execution, non-blocking
- * submission, wait with timeout, failure accounting, graceful and immediate
- * shutdown.
- */
+
 #include "test_framework.h"
 
 #include "pool_demo.h"
@@ -23,7 +19,7 @@ static int failing_task(void *arg, uint64_t tag, const ts_worker_info_t *w)
 {
     (void)arg;
     (void)w;
-    return tag % 2 == 0 ? 0 : EIO; /* odd tags fail */
+    return tag % 2 == 0 ? 0 : EIO; 
 }
 
 typedef struct {
@@ -36,7 +32,7 @@ static int gated_task(void *arg, uint64_t tag, const ts_worker_info_t *w)
     (void)w;
     task_gates_t *g = arg;
     ts_gate_open(&g->started);
-    ts_gate_wait(&g->release); /* blocks the worker until the gate opens */
+    ts_gate_wait(&g->release); 
     return 0;
 }
 
@@ -81,7 +77,7 @@ static void test_nonblocking_and_timeout(void)
     ts_pool_config_t cfg = { 1, 2, "TWorker", NULL, NULL };
     ts_thread_pool_t *pool = NULL;
     pool_create(&pool, &cfg);
-    pool_submit(pool, gated_task, &gate, 1, true); /* occupies the only worker */
+    pool_submit(pool, gated_task, &gate, 1, true); 
     ts_gate_wait(&gate.started);
     TF_CHECK(pool_shutdown(pool, (pool_shutdown_mode_t)99) == EINVAL, "invalid shutdown mode rejected");
     int r2 = pool_submit(pool, gated_task, &gate, 2, false);
@@ -111,7 +107,7 @@ static void test_failures(void)
     pool_snapshot(pool, &s);
     TF_CHECK(s.completed == 50 && s.failed == 50, "50 completed / 50 failed (got %llu / %llu)",
              (unsigned long long)s.completed, (unsigned long long)s.failed);
-    pool_destroy(pool); /* destroy performs a graceful shutdown when needed */
+    pool_destroy(pool); 
 }
 
 static atomic_int g_discarded;

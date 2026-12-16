@@ -1,12 +1,4 @@
-/*
- * monitor.c - Logical thread registry and resource view (see monitor.h).
- *
- * Producers of information: demo threads (many, concurrent).
- * Consumer: the UI thread, through monitor_snapshot().
- * One mutex makes every update and every snapshot atomic as a whole, so the
- * UI never renders a half-written record. Formatting is done outside the
- * lock to keep the critical sections short.
- */
+
 #include "monitor.h"
 
 #include "platform.h"

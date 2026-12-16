@@ -3,7 +3,7 @@
 #include "deadlock.h"
 #include "thread_pool.h"
 
-/* Only the controller calls pthread_create in the instrumented modules. */
+
 static int creates_before_failure;
 
 int test_create(pthread_t *tid, const pthread_attr_t *attr, void *(*fn)(void *), void *arg)

@@ -1,25 +1,19 @@
-/*
- * report.h - Structured result report produced by every module.
- *
- * Modules fill a ts_report_t from their real measured results. The CLI prints
- * it as aligned text and the TUI renders it with colours, so both front-ends
- * always show exactly the same data.
- */
+
 #ifndef TS_REPORT_H
 #define TS_REPORT_H
 
 #include "common.h"
 
 typedef enum {
-    RPT_TEXT = 0,    /* plain paragraph                          */
-    RPT_HEADER,      /* section header                           */
-    RPT_KV,          /* key : value                              */
-    RPT_GOOD,        /* successful self-check  ([PASS] ...)      */
-    RPT_BAD,         /* failed self-check      ([FAIL] ...)      */
-    RPT_WARN,        /* warning / expected anomaly (race, ...)   */
-    RPT_NOTE,        /* explanation for students                 */
-    RPT_TABLE_HEAD,  /* pre-formatted table header row           */
-    RPT_TABLE_ROW,   /* pre-formatted table row                  */
+    RPT_TEXT = 0,    
+    RPT_HEADER,      
+    RPT_KV,          
+    RPT_GOOD,        
+    RPT_BAD,         
+    RPT_WARN,        
+    RPT_NOTE,        
+    RPT_TABLE_HEAD,  
+    RPT_TABLE_ROW,   
     RPT_BLANK
 } ts_rpt_style_t;
 
@@ -47,4 +41,4 @@ void report_check(ts_report_t *rep, bool ok, const char *fmt, ...) TS_PRINTF_LIK
 void report_blank(ts_report_t *rep);
 void report_print(const ts_report_t *rep, FILE *out);
 
-#endif /* TS_REPORT_H */
+#endif 

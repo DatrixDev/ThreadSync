@@ -1,10 +1,4 @@
-/*
- * options.h - Minimal "--key value" command line option parser.
- *
- * Accepted forms: --key value, --key=value and bare flags (--quick), which
- * receive the value "1". Every option must be consumed by the command that
- * runs; leftovers are reported as errors instead of being silently ignored.
- */
+
 #ifndef TS_OPTIONS_H
 #define TS_OPTIONS_H
 
@@ -36,4 +30,4 @@ int         options_get_long(ts_options_t *opts, const char *key, long min, long
                              long *value, char *err, size_t errlen);
 int         options_check_unused(const ts_options_t *opts, char *err, size_t errlen);
 
-#endif /* TS_OPTIONS_H */
+#endif 

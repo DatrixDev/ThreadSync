@@ -1,15 +1,4 @@
-/*
- * reader_writer.h - Module 8: Reader-Writer problem with pthread_rwlock_t.
- *
- * Readers take the lock in shared mode (many at once), writers in exclusive
- * mode. The shared "database" keeps an invariant (all records equal the
- * version number) so that any exclusion violation is detected by readers.
- * The same workload can be run with a plain mutex for comparison.
- *
- * Fairness: POSIX does not define whether pthread_rwlock prefers readers or
- * writers. Writer starvation is therefore possible on some implementations;
- * the module measures the maximum writer wait instead of assuming fairness.
- */
+
 #ifndef TS_READER_WRITER_H
 #define TS_READER_WRITER_H
 
@@ -25,7 +14,7 @@ typedef enum {
 typedef struct {
     int            readers;
     int            writers;
-    int            ops;         /* operations per thread */
+    int            ops;         
     int            read_us;
     int            write_us;
     int            think_us;
@@ -38,11 +27,11 @@ typedef struct {
     long     writes;
     uint64_t read_wait_total_ns, read_wait_max_ns;
     uint64_t write_wait_total_ns, write_wait_max_ns;
-    long     read_contention;      /* tryrdlock / trylock returned EBUSY */
-    long     write_contention;     /* trywrlock / trylock returned EBUSY */
+    long     read_contention;      
+    long     write_contention;     
     int      max_concurrent_readers;
-    long     violations;           /* exclusion rules broken: must be 0  */
-    long     inconsistent_reads;   /* invariant broken: must be 0        */
+    long     violations;           
+    long     inconsistent_reads;   
     uint64_t final_version;
     uint64_t elapsed_ns;
     double   throughput;
@@ -60,4 +49,4 @@ int  rw_run(const rw_config_t *cfg, rw_result_t *res);
 void rw_report(const rw_config_t *cfg, const rw_result_t *res, ts_report_t *rep);
 const char *rw_lock_name(rw_lock_kind_t kind);
 
-#endif /* TS_READER_WRITER_H */
+#endif 

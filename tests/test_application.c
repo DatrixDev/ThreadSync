@@ -1,7 +1,4 @@
-/*
- * test_application.c - Module 11 (task processing system), the command
- * shell, the module registry, the benchmark and small utilities.
- */
+
 #include "test_framework.h"
 
 #include "benchmark.h"
@@ -17,7 +14,7 @@ static const char TMP_TEXT[] = "hello world\nsecond line\n";
 
 static void write_tmp_file(void)
 {
-    FILE *fp = fopen(TMP_FILE, "wb"); /* binary: exact byte count everywhere */
+    FILE *fp = fopen(TMP_FILE, "wb"); 
     if (fp != NULL) {
         fputs(TMP_TEXT, fp);
         fclose(fp);
@@ -119,7 +116,7 @@ static void test_task_validation_and_limits(void)
     taskmgr_create(&tm, &cfg);
     uint64_t last = 0;
     for (int i = 0; i < 6; i++)
-        last = submit_ok(tm, TASK_PRIME, 1, 300000, NULL); /* ~tens of ms each */
+        last = submit_ok(tm, TASK_PRIME, 1, 300000, NULL); 
     int crc = taskmgr_cancel(tm, last);
     TF_CHECK(crc == 0, "the last of 6 queued tasks can be cancelled (rc %d)", crc);
     memset(&p, 0, sizeof p);

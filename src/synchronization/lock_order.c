@@ -1,12 +1,4 @@
-/*
- * lock_order.c - Thread-local lock rank stack (Resource Ordering checker).
- *
- * Each thread records the ranks of the tracked locks it currently holds.
- * Acquiring a lock whose rank is not strictly greater than the top of the
- * stack would allow a circular wait, so it is reported as a violation.
- * Thread-local storage means no synchronization is needed for the stack;
- * only the global violation counter is an atomic.
- */
+
 #include "lock_order.h"
 
 #include "logger.h"
@@ -36,7 +28,7 @@ void lock_order_acquire(int rank, const char *name)
 
 void lock_order_release(int rank)
 {
-    /* Normally the released lock is on top; search downwards to be robust. */
+    
     for (int i = t_depth - 1; i >= 0; i--) {
         if (t_ranks[i] == rank) {
             for (int k = i; k < t_depth - 1; k++)

@@ -1,19 +1,4 @@
-/*
- * thread_manager.c - Module 1: Thread Creation and Management.
- *
- * Lifecycle shown for every thread:
- *   NEW (argument prepared) -> RUNNING (pthread_create succeeded)
- *   -> FINISHED (thread function returned) -> JOINED (pthread_join collected
- *   the result). A thread that could not be created is marked FAILED.
- *
- * Ownership rules (who frees what):
- *   - worker_arg_t array: owned by the creator; freed only after every thread
- *     that received a pointer into it has been joined;
- *   - worker_result_t: allocated by the thread, returned through
- *     pthread_join(), freed by the joiner (ownership transfer);
- *   - detach latch: shared by the creator and the detached thread, freed by
- *     whichever drops the last reference (atomic reference count).
- */
+
 #include "thread_manager.h"
 
 #include "logger.h"
@@ -85,7 +70,7 @@ int thrmgr_validate(const thrmgr_config_t *cfg, char *err, size_t errlen)
     return 0;
 }
 
-/* Expected result of thread `id`: sum_{k=1..n} k * id = id * n(n+1)/2. */
+
 static uint64_t expected_sum(int id, long n)
 {
     uint64_t un = (uint64_t)n;
@@ -94,7 +79,7 @@ static uint64_t expected_sum(int id, long n)
 
 static void *worker_main(void *p)
 {
-    worker_arg_t *a = p; /* argument passed through pthread_create() */
+    worker_arg_t *a = p; 
     logger_set_thread_name("Luồng-%02d", a->logical_id);
 
     int now_active = atomic_fetch_add(a->active, 1) + 1;
@@ -140,12 +125,12 @@ static void *worker_main(void *p)
                       (unsigned long long)sum);
     LOG_DEBUG(MOD, "Hoàn tất, trả kết quả %llu", (unsigned long long)sum);
     atomic_fetch_sub(a->active, 1);
-    return r; /* same as pthread_exit(r): the value is delivered to pthread_join() */
+    return r; 
 }
 
-/* ------------------------------------------------------------------ */
-/* pthread_detach() demonstration with a reference-counted latch.       */
-/* ------------------------------------------------------------------ */
+
+
+
 
 typedef struct {
     pthread_mutex_t lock;
@@ -154,13 +139,12 @@ typedef struct {
     uint64_t        value;
     long            n;
     int             monitor_id;
-    atomic_int      refs; /* creator + detached thread */
+    atomic_int      refs; 
 } detach_latch_t;
 
 static void latch_release(detach_latch_t *l)
 {
-    /* The last owner destroys the synchronization objects and frees memory,
-     * so neither side can touch freed memory, whatever the timing. */
+    
     if (atomic_fetch_sub(&l->refs, 1) == 1) {
         pthread_cond_destroy(&l->done_cv);
         pthread_mutex_destroy(&l->lock);
@@ -178,15 +162,14 @@ static void *detached_main(void *p)
         sum += (uint64_t)k;
     monitor_set_state(l->monitor_id, TS_THREAD_FINISHED, "Luồng tách đã xong, đang báo hiệu");
 
-    /* Nobody can join a detached thread, so completion is reported through
-     * a condition variable. */
+    
     ts_lock(&l->lock);
     l->value = sum;
     l->done = true;
     ts_cond_signal(&l->done_cv);
     ts_unlock(&l->lock);
     latch_release(l);
-    return NULL; /* resources of a detached thread are reclaimed automatically */
+    return NULL; 
 }
 
 static void run_detach_demo(thrmgr_result_t *res)
@@ -240,14 +223,14 @@ static void run_detach_demo(thrmgr_result_t *res)
     latch_release(l);
 }
 
-/* ------------------------------------------------------------------ */
-/* Process vs Thread: same variable, shared (thread) or copied (fork).  */
-/* ------------------------------------------------------------------ */
+
+
+
 
 static void *probe_thread(void *p)
 {
     long *probe = p;
-    *probe = 999; /* visible to the creator: threads share the address space */
+    *probe = 999; 
     return NULL;
 }
 
@@ -256,7 +239,7 @@ static void run_process_demo(thrmgr_result_t *res)
     long probe = 1;
     pthread_t tid;
     if (pthread_create(&tid, NULL, probe_thread, &probe) == 0) {
-        TS_PT_CHECK(pthread_join(tid, NULL)); /* join = happens-before: safe read */
+        TS_PT_CHECK(pthread_join(tid, NULL)); 
         res->thread_probe_after = probe;
     }
 #if TS_HAVE_FORK
@@ -276,8 +259,7 @@ static void run_process_demo(thrmgr_result_t *res)
         return;
     }
     if (pid == 0) {
-        /* Child process. The parent is multi-threaded, so only
-         * async-signal-safe functions (write, _exit) are used here. */
+        
         probe = 999;
         long value = probe;
         ssize_t w = write(fds[1], &value, sizeof value);
@@ -299,7 +281,7 @@ static void run_process_demo(thrmgr_result_t *res)
     res->process_ran = waited == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0 &&
                        n == (ssize_t)sizeof child_value;
     res->process_probe_child = child_value;
-    res->process_probe_parent = probe; /* still 1: the child changed its own copy */
+    res->process_probe_parent = probe; 
     res->child_pid = (long)pid;
     LOG_INFO(MOD, "fork(): tiến trình con %ld ghi 999 vào bản sao, tiến trình cha vẫn thấy %ld",
              (long)pid, probe);
@@ -385,7 +367,7 @@ int thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res)
                 cancelled = true;
             else
                 res->completed++;
-            free(r); /* the joiner owns the returned memory */
+            free(r); 
         }
     }
     res->total_ns = ts_now_ns() - t0;

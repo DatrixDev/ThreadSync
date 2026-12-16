@@ -1,26 +1,4 @@
-/*
- * deadlock.c - Module 9: Deadlock Detection and Prevention.
- *
- * Resource registry (protected by reg_lock):
- *     holder[r]      = index of the thread holding resource r, or -1
- *     waiting_for[t] = resource thread t is blocked on, or -1
- * Update order guarantees the registry never shows a false edge:
- *     acquire: set waiting_for -> lock the mutex -> set holder, clear waiting
- *     release: clear holder (registry) -> unlock the mutex
- * reg_lock is never held while a resource mutex is being locked, so the
- * registry itself can never take part in a deadlock.
- *
- * Wait-for Graph: edge T -> U when waiting_for[T] = r and holder[r] = U.
- * The watchdog rebuilds the graph every 50 ms and runs a DFS cycle search. A
- * cycle seen in two consecutive scans is reported as a deadlock (a genuine
- * deadlock is persistent; the second scan filters transient states).
- *
- * Recovery (DETECT strategy): the watchdog chooses a victim in the cycle and
- * sets its abort flag. The victim is waiting in pthread_mutex_timedlock()
- * with 50 ms slices; at the next slice it notices the flag, gives up the
- * wait and unlocks the resource IT owns. No thread ever unlocks a mutex it
- * does not own and pthread_cancel() is never used.
- */
+
 #include "deadlock.h"
 
 #include "logger.h"
@@ -94,7 +72,7 @@ int dl_validate(const dl_config_t *cfg, char *err, size_t errlen)
     return 0;
 }
 
-/* ===================== Wait-for Graph ===================== */
+
 
 void dl_wfg_init(dl_wfg_t *g, int n)
 {
@@ -110,8 +88,7 @@ void dl_wfg_add_edge(dl_wfg_t *g, int from, int to)
 
 enum { WHITE = 0, GRAY = 1, BLACK = 2 };
 
-/* Classic DFS: a GRAY node is on the current recursion stack, so an edge to
- * a GRAY node closes a cycle. */
+
 static int dfs_cycle(const dl_wfg_t *g, int u, int *color, int *parent, int *cycle, int max_len)
 {
     color[u] = GRAY;
@@ -132,7 +109,7 @@ static int dfs_cycle(const dl_wfg_t *g, int u, int *color, int *parent, int *cyc
                 tmp[k++] = v;
             if (k > max_len)
                 return 0;
-            for (int i = 0; i < k; i++) /* reverse: v -> ... -> u -> v */
+            for (int i = 0; i < k; i++) 
                 cycle[i] = tmp[k - 1 - i];
             return k;
         }
@@ -157,7 +134,7 @@ int dl_wfg_find_cycle(const dl_wfg_t *g, int *cycle, int max_len)
     return 0;
 }
 
-/* ===================== shared state ===================== */
+
 
 typedef struct {
     dl_config_t     cfg;
@@ -177,7 +154,7 @@ typedef struct {
     atomic_long     timeouts;
     atomic_long     aborts;
     uint64_t        start_ns;
-    /* written by the watchdog only, read by main after joining it */
+    
     int             detections;
     int             victims;
     int             cycle[DL_MAX_NODES];
@@ -247,9 +224,9 @@ static void release_resource(dl_shared_t *s, int t, int r)
 {
     ts_lock(&s->reg_lock);
     if (s->holder[r] == t)
-        s->holder[r] = -1; /* registry first ... */
+        s->holder[r] = -1; 
     ts_unlock(&s->reg_lock);
-    TS_PT_CHECK(pthread_mutex_unlock(&s->res[r])); /* ... then the owner unlocks */
+    TS_PT_CHECK(pthread_mutex_unlock(&s->res[r])); 
     publish_view(s);
 }
 
@@ -258,7 +235,7 @@ static bool should_stop(dl_shared_t *s)
     return ts_cancel_requested() || atomic_load(&s->stop_all);
 }
 
-/* Plain blocking acquisition (ORDERING strategy). */
+
 static void acquire_blocking(dl_shared_t *s, int t, int r)
 {
     reg_set_waiting(s, t, r);
@@ -266,8 +243,7 @@ static void acquire_blocking(dl_shared_t *s, int t, int r)
     reg_acquired(s, t, r);
 }
 
-/* Blocking acquisition that the watchdog can abort (DETECT strategy). The
- * thread stays logically WAITING for r during the whole loop. */
+
 static int acquire_abortable(dl_shared_t *s, int t, int r)
 {
     reg_set_waiting(s, t, r);
@@ -288,7 +264,7 @@ static int acquire_abortable(dl_shared_t *s, int t, int r)
     }
 }
 
-/* TIMEOUT strategy: give up after timeout_ms. */
+
 static int acquire_timed(dl_shared_t *s, int t, int r, int timeout_ms)
 {
     reg_set_waiting(s, t, r);
@@ -305,7 +281,7 @@ static int acquire_timed(dl_shared_t *s, int t, int r, int timeout_ms)
     return ETIMEDOUT;
 }
 
-/* TRYLOCK strategy: never blocks, so it never creates a wait-for edge. */
+
 static int acquire_try(dl_shared_t *s, int t, int r)
 {
     int rc = pthread_mutex_trylock(&s->res[r]);
@@ -336,13 +312,12 @@ static void *philosopher_main(void *p)
         int first = left;
         int second = right;
         if (cfg->strategy == DL_ORDERING && first > second) {
-            /* Resource ordering: always lock the lower index first. This
-             * breaks the CIRCULAR WAIT condition. */
+            
             first = right;
             second = left;
         }
 
-        /* ---- first resource ---- */
+        
         monitor_set_state(mid, TS_THREAD_WAITING, "Yêu cầu R%d", first + 1);
         if (cfg->strategy == DL_DETECT) {
             if (acquire_abortable(s, t, first) != 0) {
@@ -359,8 +334,7 @@ static void *philosopher_main(void *p)
         ts_pause_ms((uint64_t)cfg->hold_ms);
 
         if (cfg->strategy == DL_DETECT && !passed_barrier) {
-            /* Every thread now holds its left resource: when they all request
-             * the right one the circular wait is guaranteed. */
+            
             passed_barrier = true;
             if (ts_barrier_wait(&s->barrier, 3000) != 0) {
                 atomic_store(&s->stop_all, true);
@@ -369,7 +343,7 @@ static void *philosopher_main(void *p)
             }
         }
 
-        /* ---- second resource ---- */
+        
         int rc = 0;
         monitor_set_state(mid, TS_THREAD_WAITING, "Giữ R%d, chờ R%d", first + 1,
                           second + 1);
@@ -395,8 +369,7 @@ static void *philosopher_main(void *p)
         }
 
         if (rc != 0) {
-            /* Back off: release what we hold (breaks HOLD AND WAIT), wait a
-             * random time so the threads do not retry in lock-step, retry. */
+            
             release_resource(s, t, first);
             if (cfg->strategy == DL_DETECT) {
                 if (should_stop(s))
@@ -434,7 +407,7 @@ static void *philosopher_main(void *p)
     return NULL;
 }
 
-/* ===================== watchdog: Wait-for Graph scanner ===================== */
+
 
 static void describe_cycle(dl_shared_t *s, const int *cycle, int len, const int *waiting)
 {
@@ -461,8 +434,7 @@ static void *watchdog_main(void *p)
     monitor_set_state(s->watchdog_monitor_id, TS_THREAD_RUNNING, "Đang kiểm tra đồ thị chờ");
 
     while (!atomic_load(&s->stop_watchdog)) {
-        /* Periodic scan interval of the monitor thread (not used to
-         * synchronize anything: all shared data is read under reg_lock). */
+        
         ts_sleep_ms(DL_SCAN_MS);
         int holder[DL_MAX_NODES];
         int waiting[DL_MAX_NODES];
@@ -472,7 +444,7 @@ static void *watchdog_main(void *p)
         ts_unlock(&s->reg_lock);
 
         if (pending_victim >= 0 && !atomic_load(&s->abort_req[pending_victim]))
-            pending_victim = -1; /* the victim reacted */
+            pending_victim = -1; 
 
         dl_wfg_t g;
         dl_wfg_init(&g, s->n);
@@ -502,7 +474,7 @@ static void *watchdog_main(void *p)
         if (confirmations < 2 || pending_victim >= 0)
             continue;
 
-        /* Confirmed circular wait. */
+        
         s->detections++;
         memcpy(s->cycle, cycle, (size_t)len * sizeof cycle[0]);
         s->cycle_len = len;
@@ -520,7 +492,7 @@ static void *watchdog_main(void *p)
             int victim = cycle[0];
             for (int i = 1; i < len; i++)
                 if (cycle[i] > victim)
-                    victim = cycle[i]; /* policy: highest logical id */
+                    victim = cycle[i]; 
             atomic_store(&s->abort_req[victim], true);
             pending_victim = victim;
             s->victims++;
@@ -535,7 +507,7 @@ static void *watchdog_main(void *p)
     return NULL;
 }
 
-/* ===================== PROCESS strategy (isolated child) ===================== */
+
 
 #if TS_HAVE_FORK
 static void child_log_line(dl_result_t *res, long pid, const char *line)
@@ -568,8 +540,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
         return e;
     }
     if (pid == 0) {
-        /* Child: only async-signal-safe calls until exec (the parent is
-         * multi-threaded). The exec'd program is a fresh single process. */
+        
         close(fds[0]);
         if (fds[1] != STDOUT_FILENO) {
             if (dup2(fds[1], STDOUT_FILENO) < 0)
@@ -613,7 +584,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
             break;
         }
         if (n == 0)
-            break; /* EOF: the child exited */
+            break; 
         used += (size_t)n;
         buf[used] = '\0';
         char *line = buf;
@@ -628,7 +599,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
         size_t rest = used - (size_t)(line - buf);
         memmove(buf, line, rest);
         used = rest;
-        if (used >= sizeof buf - 1) { /* overlong line: flush it */
+        if (used >= sizeof buf - 1) { 
             buf[used] = '\0';
             child_log_line(res, (long)pid, buf);
             used = 0;
@@ -643,7 +614,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
     if (w == 0) {
         LOG_WARN(MOD, "Tiến trình con %ld ngừng tiến triển trong %d ms, phát hiện bế tắc và gửi SIGKILL",
                  (long)pid, cfg->watchdog_ms);
-        kill(pid, SIGKILL); /* the only way to end a process stuck in a real deadlock */
+        kill(pid, SIGKILL); 
         do {
             w = waitpid(pid, &status, 0);
         } while (w < 0 && errno == EINTR);
@@ -665,9 +636,7 @@ static int run_process_strategy(const dl_config_t *cfg, dl_result_t *res)
 }
 #endif
 
-/* Entry point of the child process: two threads, two mutexes, opposite
- * order, plain pthread_mutex_lock(). The handshake makes the deadlock
- * certain: each thread holds its first mutex before requesting the second. */
+
 typedef struct {
     pthread_mutex_t *first;
     pthread_mutex_t *second;
@@ -691,7 +660,7 @@ static void *child_thread_main(void *p)
     ts_sleep_ms((uint64_t)c->hold_ms);
     printf("%s chờ %s (luồng kia đang giữ)\n", c->name, c->second_name);
     fflush(stdout);
-    TS_PT_CHECK(pthread_mutex_lock(c->second)); /* blocks forever: deadlock */
+    TS_PT_CHECK(pthread_mutex_lock(c->second)); 
     printf("%s đã lấy được %s (chưa xảy ra bế tắc)\n", c->name, c->second_name);
     fflush(stdout);
     TS_PT_CHECK(pthread_mutex_unlock(c->second));
@@ -730,7 +699,7 @@ int dl_child_main(int hold_ms)
     return 0;
 }
 
-/* ===================== driver ===================== */
+
 
 int dl_run(const dl_config_t *cfg, dl_result_t *res)
 {

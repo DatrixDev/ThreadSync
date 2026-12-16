@@ -1,14 +1,4 @@
-/*
- * main.c - ThreadSync entry point.
- *
- * Start-up order matters:
- *   1. the hidden "--internal-deadlock-child" mode (used by the isolated
- *      deadlock demo through fork + exec) is handled first, before any thread,
- *      logger or terminal state exists;
- *   2. directories, logger, signal handlers;
- *   3. a command (CLI), the numbered menu, or the curses TUI.
- * Every path returns through logger_shutdown(), after all threads joined.
- */
+
 #include "cli.h"
 #include "common.h"
 #include "deadlock.h"
@@ -31,7 +21,7 @@ static void print_version(void)
 
 int main(int argc, char **argv)
 {
-    /* Curses interprets UTF-8 using LC_CTYPE. Keep numeric CSV output in C locale. */
+    
     setlocale(LC_CTYPE, "");
     if (MB_CUR_MAX == 1)
         setlocale(LC_CTYPE, "en_US.UTF-8");
@@ -91,7 +81,7 @@ int main(int argc, char **argv)
                 ts_strerror(lrc, eb, sizeof eb));
     }
     logger_set_thread_name("Main");
-    logger_set_level(TS_LOG_SINK_MEMORY, TS_LOG_DEBUG); /* log viewer shows everything */
+    logger_set_level(TS_LOG_SINK_MEMORY, TS_LOG_DEBUG); 
     logger_set_level(TS_LOG_SINK_FILE, file_level);
     logger_set_level(TS_LOG_SINK_CONSOLE, console_level);
     if (runtime_install_signal_handlers() != 0)
@@ -111,7 +101,7 @@ int main(int argc, char **argv)
         bool use_tui = tui_compiled_in() && (force_tui || tty);
         status = 0;
         if (use_tui) {
-            logger_set_level(TS_LOG_SINK_CONSOLE, TS_LOG_OFF); /* never write over curses */
+            logger_set_level(TS_LOG_SINK_CONSOLE, TS_LOG_OFF); 
             if (tui_run() != 0) {
                 logger_set_level(TS_LOG_SINK_CONSOLE, console_level);
                 fprintf(stderr, "Không mở được curses (TERM='%s'), chuyển sang trình đơn văn bản.\n",

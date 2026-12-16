@@ -1,4 +1,4 @@
-/* Included only for the three failure-injection test objects. */
+
 #ifndef TS_TEST_FAIL_CREATE_H
 #define TS_TEST_FAIL_CREATE_H
 #include <pthread.h>

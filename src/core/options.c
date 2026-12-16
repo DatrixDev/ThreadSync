@@ -1,6 +1,4 @@
-/*
- * options.c - "--key value" command line parser (see options.h).
- */
+
 #include "options.h"
 
 int options_parse(int argc, char **argv, int first, ts_options_t *out, char *err,
@@ -84,7 +82,7 @@ int options_get_long(ts_options_t *opts, const char *key, long min, long max, lo
 {
     const char *text = options_get(opts, key);
     if (text == NULL)
-        return 0; /* keep default */
+        return 0; 
     int rc = ts_parse_long(text, min, max, value);
     if (rc != 0)
         snprintf(err, errlen, "--%s cần số nguyên trong [%ld, %ld], đã nhận '%s'", key, min, max,

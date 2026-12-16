@@ -1,24 +1,4 @@
-/*
- * condition_demo.c - Module 6: Condition Variables.
- *
- * Why a condition variable: a thread must wait until some state (the
- * PREDICATE, e.g. "tickets > 0") becomes true. Polling the state in a loop
- * would waste CPU; pthread_cond_wait() instead atomically releases the mutex
- * and puts the thread to sleep until another thread signals.
- *
- * The canonical pattern, used everywhere in this file:
- *
- *     pthread_mutex_lock(&m);
- *     while (!predicate)              <- WHILE, never IF
- *         pthread_cond_wait(&cv, &m); <- releases m while sleeping
- *     ... predicate is true here, m is held ...
- *     pthread_mutex_unlock(&m);
- *
- * The while loop is required because a wakeup does not guarantee that the
- * predicate is true: another thread may have consumed the state first
- * ("stolen" wakeup), a broadcast may wake more threads than needed, and
- * POSIX explicitly allows spurious wakeups.
- */
+
 #include "condition_demo.h"
 
 #include "logger.h"
@@ -35,18 +15,18 @@
 
 typedef struct {
     pthread_mutex_t lock;
-    pthread_cond_t  cv;        /* waiters sleep here                     */
-    pthread_cond_t  main_cv;   /* main waits until waiters are in place  */
+    pthread_cond_t  cv;        
+    pthread_cond_t  main_cv;   
     clockid_t       cv_clock;
     clockid_t       main_clock;
     int             step_delay_ms;
-    /* phase 1 (signal) */
+    
     int  tickets;
     bool closed;
     int  taken;
     int  wakeups;
     int  false_wakeups1;
-    /* phase 2 (broadcast) / phase 4 (false wakeups) */
+    
     int      in_wait;
     bool     gate_open;
     int      woken;
@@ -55,7 +35,7 @@ typedef struct {
     bool     ready;
     int      false_wakeups4;
     bool     violated;
-    /* phase 3 (timeout) */
+    
     bool flag3;
     bool timer_waiting;
     uint64_t signal_ns;
@@ -102,10 +82,7 @@ int cvdemo_validate(const cvdemo_config_t *cfg, char *err, size_t errlen)
     return 0;
 }
 
-/* Main thread helper (mutex held): wait until `expected` waiters are blocked
- * inside pthread_cond_wait(). A waiter increments in_wait while holding the
- * mutex and only releases it inside pthread_cond_wait(), so when the main
- * thread holds the mutex and sees in_wait == expected, they are all asleep. */
+
 static bool wait_for_waiters(cv_shared_t *sh, int expected)
 {
     uint64_t deadline = ts_now_ns() + POSITION_TIMEOUT_NS;
@@ -118,7 +95,7 @@ static bool wait_for_waiters(cv_shared_t *sh, int expected)
     return true;
 }
 
-/* ---------------- phase 1: pthread_cond_signal ---------------- */
+
 static void *signal_waiter(void *p)
 {
     cv_waiter_t *w = p;
@@ -131,17 +108,17 @@ static void *signal_waiter(void *p)
             ts_cond_wait(&sh->cv, &sh->lock);
             sh->wakeups++;
             if (sh->tickets == 0 && !sh->closed)
-                sh->false_wakeups1++; /* woke up but the predicate is still false */
+                sh->false_wakeups1++; 
         }
         if (sh->tickets == 0)
-            break; /* closed and nothing left */
+            break; 
         sh->tickets--;
         sh->taken++;
         monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "Đã nhận một vé");
         monitor_add_ops(w->monitor_id, 1);
         LOG_DEBUG(MOD, "Được đánh thức và đã nhận một vé");
         ts_unlock(&sh->lock);
-        ts_pause_ms((uint64_t)sh->step_delay_ms / 2); /* use the ticket outside the lock */
+        ts_pause_ms((uint64_t)sh->step_delay_ms / 2); 
         ts_lock(&sh->lock);
     }
     ts_unlock(&sh->lock);
@@ -149,7 +126,7 @@ static void *signal_waiter(void *p)
     return NULL;
 }
 
-/* ---------------- phase 2: pthread_cond_broadcast ---------------- */
+
 static void *broadcast_waiter(void *p)
 {
     cv_waiter_t *w = p;
@@ -172,7 +149,7 @@ static void *broadcast_waiter(void *p)
     return NULL;
 }
 
-/* ---------------- phase 4: false / spurious wakeups ---------------- */
+
 static void *false_wakeup_waiter(void *p)
 {
     cv_waiter_t *w = p;
@@ -185,20 +162,19 @@ static void *false_wakeup_waiter(void *p)
         monitor_set_state(w->monitor_id, TS_THREAD_WAITING, "Đang chờ vì chưa sẵn sàng");
         ts_cond_wait(&sh->cv, &sh->lock);
         if (!sh->ready) {
-            /* The while loop protects us: go back to sleep. With "if" instead
-             * of "while" this thread would continue with ready == false. */
+            
             sh->false_wakeups4++;
             monitor_set_state(w->monitor_id, TS_THREAD_RUNNING, "Đã thức nhưng điều kiện vẫn sai");
         }
     }
     if (!sh->ready)
-        sh->violated = true; /* unreachable with the while loop */
+        sh->violated = true; 
     ts_unlock(&sh->lock);
     monitor_set_state(w->monitor_id, TS_THREAD_FINISHED, "Điều kiện đã đúng, tiếp tục");
     return NULL;
 }
 
-/* ---------------- phase 3: pthread_cond_timedwait ---------------- */
+
 typedef struct {
     cv_shared_t *sh;
     int          monitor_id;
@@ -233,7 +209,7 @@ static void *timed_waiter(void *p)
     return NULL;
 }
 
-/* Runs `count` threads of the given function and returns how many started. */
+
 static int start_waiters(pthread_t *tids, cv_waiter_t *waiters, int count, cv_shared_t *sh,
                          void *(*fn)(void *), int phase)
 {
@@ -278,7 +254,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
     monitor_set_progress(0, 4);
     int n = cfg->waiters;
 
-    /* ===== Phase 1: signal wakes ONE waiter per ticket ===== */
+    
     monitor_set_status("Giai đoạn 1/4: mỗi vé đánh thức một luồng bằng pthread_cond_signal()");
     LOG_INFO(MOD, "Giai đoạn 1: %d luồng chờ, phát %d vé qua pthread_cond_signal", n, cfg->signals);
     int created = start_waiters(tids, waiters, n, sh, signal_waiter, 1);
@@ -291,11 +267,11 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
         sh->tickets++;
         res->tickets_sent++;
         monitor_set_gauge(0, "Số vé còn lại", sh->tickets, cfg->signals);
-        ts_cond_signal(&sh->cv); /* wake exactly one waiter (if any) */
+        ts_cond_signal(&sh->cv); 
         ts_unlock(&sh->lock);
     }
     ts_lock(&sh->lock);
-    sh->closed = true;           /* always release the waiters, even when cancelled */
+    sh->closed = true;           
     ts_cond_broadcast(&sh->cv);
     ts_unlock(&sh->lock);
     for (int i = 0; i < created; i++)
@@ -305,7 +281,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
     res->signal_false_wakeups = sh->false_wakeups1;
     monitor_add_progress(1);
 
-    /* ===== Phase 2: broadcast wakes ALL waiters ===== */
+    
     if (!ts_cancel_requested()) {
         monitor_set_status("Giai đoạn 2/4: mở cổng cho tất cả bằng pthread_cond_broadcast()");
         LOG_INFO(MOD, "Giai đoạn 2: đánh thức %d luồng", n);
@@ -322,7 +298,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
         ts_lock(&sh->lock);
         sh->gate_open = true;
         sh->open_ns = ts_now_ns();
-        ts_cond_broadcast(&sh->cv); /* every waiter wakes up */
+        ts_cond_broadcast(&sh->cv); 
         ts_unlock(&sh->lock);
         for (int i = 0; i < created; i++)
             TS_PT_CHECK(pthread_join(tids[i], NULL));
@@ -331,7 +307,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
     }
     monitor_add_progress(1);
 
-    /* ===== Phase 3: timed wait (expire, then succeed) ===== */
+    
     if (!ts_cancel_requested()) {
         monitor_set_status("Giai đoạn 3/4: chờ có thời hạn bằng pthread_cond_timedwait()");
         LOG_INFO(MOD, "Giai đoạn 3: chờ %d ms khi không có tín hiệu", cfg->timeout_ms);
@@ -355,7 +331,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
                 ts_cond_wait(&sh->main_cv, &sh->lock);
             sh->signal_ns = ts_now_ns();
             sh->flag3 = true;
-            ts_cond_broadcast(&sh->cv); /* signalled before the deadline */
+            ts_cond_broadcast(&sh->cv); 
             ts_unlock(&sh->lock);
             TS_PT_CHECK(pthread_join(tid, NULL));
             res->signalled_before_deadline = !timer2.expired && timer2.measured_ns < timer2.timeout_ns;
@@ -367,7 +343,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
     }
     monitor_add_progress(1);
 
-    /* ===== Phase 4: wakeups with a false predicate ===== */
+    
     res->predicate_always_true_on_exit = true;
     if (!ts_cancel_requested()) {
         monitor_set_status("Giai đoạn 4/4: luồng thức khi điều kiện vẫn sai");
@@ -384,7 +360,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
                 break;
             }
             sh->in_wait = 0;
-            ts_cond_broadcast(&sh->cv); /* predicate NOT changed: false wakeups */
+            ts_cond_broadcast(&sh->cv); 
             res->false_broadcasts++;
             monitor_set_gauge(1, "Tín hiệu khi điều kiện sai", res->false_broadcasts, cfg->false_wakeups);
             ts_unlock(&sh->lock);
@@ -394,7 +370,7 @@ int cvdemo_run(const cvdemo_config_t *cfg, cvdemo_result_t *res)
                 break;
         }
         wait_for_waiters(sh, created);
-        sh->ready = true;            /* now make the predicate true */
+        sh->ready = true;            
         ts_cond_broadcast(&sh->cv);
         ts_unlock(&sh->lock);
         for (int i = 0; i < created; i++)

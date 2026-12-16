@@ -1,25 +1,4 @@
-/*
- * producer_consumer.c - Module 7: Producer-Consumer with a bounded buffer.
- *
- * When does a thread wait?
- *   - a producer waits while the buffer is FULL  (nowhere to put the item);
- *   - a consumer waits while the buffer is EMPTY (nothing to take).
- *
- * Variant CONDVAR: one mutex protects the circular queue; producers sleep on
- *   `not_full`, consumers on `not_empty`. After a push the producer signals
- *   `not_empty`; after a pop the consumer signals `not_full`. Termination:
- *   after all producers are joined the main thread sets producers_done and
- *   broadcasts `not_empty`; consumers drain the buffer and then exit.
- *
- * Variant SEMAPHORE: `empty_slots` (initially capacity) and `full_slots`
- *   (initially 0) count free and used cells; the mutex only protects the
- *   queue indices. Termination: one "poison pill" (item 0) per consumer is
- *   pushed after all real items (FIFO order guarantees they come last).
- *
- * Correctness check: every item id 1..N has an atomic counter incremented by
- * the consumer that processes it. At the end every counter must be exactly
- * 1: 0 would be a lost item, 2 or more a duplicate.
- */
+
 #include "producer_consumer.h"
 
 #include "circular_queue.h"
@@ -37,14 +16,14 @@
 
 typedef struct {
     pc_sync_t       sync;
-    ts_cqueue_t     ring;          /* items are `long` ids; 0 = poison pill */
+    ts_cqueue_t     ring;          
     pthread_mutex_t lock;
     pthread_cond_t  not_full;
     pthread_cond_t  not_empty;
     sem_t           empty_slots;
     sem_t           full_slots;
-    bool            producers_done; /* protected by lock (condvar variant) */
-    int             max_fill;       /* protected by lock */
+    bool            producers_done; 
+    int             max_fill;       
     long            total;
     int             produce_us;
     int             consume_us;
@@ -111,7 +90,7 @@ int pc_validate(const pc_config_t *cfg, char *err, size_t errlen)
     return 0;
 }
 
-/* Publishes the buffer contents for the TUI (called with sh->lock held). */
+
 static void publish_buffer_locked(pc_shared_t *sh)
 {
     if (!sh->visual)
@@ -142,13 +121,13 @@ static void note_fill_locked(pc_shared_t *sh)
         sh->max_fill = fill;
 }
 
-/* ---------------- buffer operations ---------------- */
+
 
 static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
 {
     if (sh->sync == PC_SYNC_CONDVAR) {
         ts_lock(&sh->lock);
-        while (cq_is_full(&sh->ring)) {           /* never write into a full buffer */
+        while (cq_is_full(&sh->ring)) {           
             atomic_fetch_add(&sh->producer_waits, 1);
             monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm đầy, chờ not_full");
             ts_cond_wait(&sh->not_full, &sh->lock);
@@ -156,10 +135,10 @@ static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
         cq_push(&sh->ring, &item);
         note_fill_locked(sh);
         publish_buffer_locked(sh);
-        ts_cond_signal(&sh->not_empty);           /* a consumer may proceed */
+        ts_cond_signal(&sh->not_empty);           
         ts_unlock(&sh->lock);
     } else {
-        if (ts_sem_trywait(&sh->empty_slots) != 0) { /* no free slot right now */
+        if (ts_sem_trywait(&sh->empty_slots) != 0) { 
             atomic_fetch_add(&sh->producer_waits, 1);
             monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm đầy, chờ sem_wait(empty)");
             ts_sem_wait(&sh->empty_slots);
@@ -173,23 +152,23 @@ static void buffer_put(pc_shared_t *sh, pc_thread_t *t, long item)
     }
 }
 
-/* Returns false when there is nothing more to consume. */
+
 static bool buffer_get(pc_shared_t *sh, pc_thread_t *t, long *item)
 {
     if (sh->sync == PC_SYNC_CONDVAR) {
         ts_lock(&sh->lock);
-        while (cq_is_empty(&sh->ring) && !sh->producers_done) { /* never read empty */
+        while (cq_is_empty(&sh->ring) && !sh->producers_done) { 
             atomic_fetch_add(&sh->consumer_waits, 1);
             monitor_set_state(t->monitor_id, TS_THREAD_WAITING, "Bộ đệm rỗng, chờ not_empty");
             ts_cond_wait(&sh->not_empty, &sh->lock);
         }
-        if (cq_is_empty(&sh->ring)) { /* producers done and buffer drained */
+        if (cq_is_empty(&sh->ring)) { 
             ts_unlock(&sh->lock);
             return false;
         }
         cq_pop(&sh->ring, item);
         publish_buffer_locked(sh);
-        ts_cond_signal(&sh->not_full); /* a producer may proceed */
+        ts_cond_signal(&sh->not_full); 
         ts_unlock(&sh->lock);
         return true;
     }
@@ -203,7 +182,7 @@ static bool buffer_get(pc_shared_t *sh, pc_thread_t *t, long *item)
     publish_buffer_locked(sh);
     ts_unlock(&sh->lock);
     ts_sem_post(&sh->empty_slots);
-    return *item != 0; /* item 0 is the poison pill */
+    return *item != 0; 
 }
 
 static void *producer_main(void *p)
@@ -213,7 +192,7 @@ static void *producer_main(void *p)
     logger_set_thread_name("Bên tạo-%02d", t->index + 1);
     for (;;) {
         if (ts_cancel_requested())
-            break; /* stop creating new items; already claimed ones are delivered */
+            break; 
         long item = atomic_fetch_add(&sh->next_item, 1);
         if (item > sh->total)
             break;
@@ -238,11 +217,11 @@ static void *consumer_main(void *p)
     long item;
     while (buffer_get(sh, t, &item)) {
         if (item < 1 || item > sh->total) {
-            atomic_fetch_add(&sh->duplicates, 1); /* corrupted id: count as error */
+            atomic_fetch_add(&sh->duplicates, 1); 
             continue;
         }
         if (atomic_fetch_add(&sh->seen[item], 1) != 0)
-            atomic_fetch_add(&sh->duplicates, 1); /* processed twice */
+            atomic_fetch_add(&sh->duplicates, 1); 
         atomic_fetch_add(&sh->consumed, 1);
         monitor_add_progress(1);
         t->count++;
@@ -366,13 +345,13 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
     }
     if (rc != 0) {
         LOG_ERROR(MOD, "pthread_create thất bại (%d), đang dừng an toàn", rc);
-        atomic_store(&sh->next_item, cfg->items + 1); /* no more items will be produced */
+        atomic_store(&sh->next_item, cfg->items + 1); 
     }
 
-    /* 1. wait for every producer */
+    
     for (int i = 0; i < prod_created; i++)
         TS_PT_CHECK(pthread_join(ptid[i], NULL));
-    /* 2. tell consumers that no more items will arrive */
+    
     if (cfg->sync == PC_SYNC_CONDVAR) {
         ts_lock(&sh->lock);
         sh->producers_done = true;
@@ -384,7 +363,7 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
         for (int i = 0; i < cons_created; i++)
             buffer_put(sh, &main_as_producer, pill);
     }
-    /* 3. wait for consumers to drain the buffer */
+    
     for (int i = 0; i < cons_created; i++)
         TS_PT_CHECK(pthread_join(ctid[i], NULL));
     res->elapsed_ns = ts_now_ns() - t0;
@@ -398,7 +377,7 @@ int pc_run(const pc_config_t *cfg, pc_result_t *res)
     long highest = atomic_load(&sh->next_item) - 1;
     if (highest > cfg->items)
         highest = cfg->items;
-    /* Items are claimed in order 1..highest; every claimed item is produced. */
+    
     for (long id = 1; id <= highest; id++)
         if (atomic_load(&sh->seen[id]) == 0)
             res->lost++;

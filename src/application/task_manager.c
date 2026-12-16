@@ -1,25 +1,4 @@
-/*
- * task_manager.c - Module 11: Concurrent Task Processing System.
- *
- * Data flow
- *   taskmgr_submit()   (any thread: CLI shell, TUI, script)
- *        |  record created in the registry as PENDING (write lock)
- *        v
- *   intake FIFO        (mutex + condvar) ---> Dispatcher thread
- *        |  dispatcher marks QUEUED and calls pool_submit(block = true):
- *        |  when the bounded queue is full the dispatcher sleeps
- *        |  (back-pressure, producer-consumer)
- *        v
- *   thread pool        workers execute taskmgr_execute()
- *        |  RUNNING -> COMPLETED / FAILED, result stored in the registry
- *        v
- *   result collector + statistics (stats mutex) + logger
- *
- * Lock hierarchy (Resource Ordering, checked by lock_order.c):
- *   registry rwlock (10)  ->  stats mutex (20)        intake mutex (30) alone
- * A thread that needs both registry and stats always takes the registry
- * first. Heavy work (computing, file I/O) is done with NO lock held.
- */
+
 #include "task_manager.h"
 
 #include "lock_order.h"
@@ -39,12 +18,12 @@
 struct taskmgr {
     taskmgr_config_t  cfg;
 
-    /* Registry / result store: many readers (list, show, UI), few writers. */
+    
     pthread_rwlock_t  registry;
     ts_task_record_t *records;
-    size_t            count;          /* records used; id = index + 1 */
+    size_t            count;          
 
-    /* Aggregate statistics and the "Đã hoàn tất mọi tác vụ" condition. */
+    
     pthread_mutex_t   stats_lock;
     pthread_cond_t    idle_cv;
     clockid_t         idle_clock;
@@ -53,7 +32,7 @@ struct taskmgr {
     uint64_t          wait_ns_total, exec_ns_total, finished_count;
     taskmgr_type_stats_t per_type[TASK_TYPE_COUNT];
 
-    /* Intake FIFO between submitters and the dispatcher thread. */
+    
     pthread_mutex_t   intake_lock;
     pthread_cond_t    intake_cv;
     uint64_t         *intake;
@@ -66,7 +45,7 @@ struct taskmgr {
 
     ts_thread_pool_t *pool;
 
-    /* Semaphore limiting concurrent file (I/O bound) tasks. */
+    
     sem_t             io_sem;
     atomic_int        io_active;
     atomic_int        io_max;
@@ -117,7 +96,7 @@ bool taskmgr_parse_status(const char *text, ts_task_status_t *out)
     return false;
 }
 
-/* ---------------- lock helpers with rank checking ---------------- */
+
 
 static void reg_rdlock(taskmgr_t *tm)
 {
@@ -161,7 +140,7 @@ static void intake_unlock(taskmgr_t *tm)
     lock_order_release(TS_RANK_TASK_INTAKE);
 }
 
-/* stats_lock must be held */
+
 static bool idle_locked(const taskmgr_t *tm)
 {
     return tm->pending + tm->queued + tm->running == 0;
@@ -173,7 +152,7 @@ static void notify_if_idle_locked(taskmgr_t *tm)
         ts_cond_broadcast(&tm->idle_cv);
 }
 
-/* ---------------- configuration ---------------- */
+
 
 void taskmgr_default_config(taskmgr_config_t *cfg)
 {
@@ -244,7 +223,7 @@ int taskmgr_validate_params(const ts_task_params_t *p, char *err, size_t errlen)
     }
 }
 
-/* ---------------- task execution (worker threads) ---------------- */
+
 
 static bool is_io_task(ts_task_type_t type)
 {
@@ -349,7 +328,7 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
 
     reg_wrlock(tm);
     ts_task_record_t *rec = &tm->records[id - 1];
-    if (rec->status != TASK_QUEUED) { /* cancelled while waiting in the queue */
+    if (rec->status != TASK_QUEUED) { 
         reg_unlock(tm);
         return 0;
     }
@@ -357,8 +336,8 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
     rec->worker_id = w->index + 1;
     rec->start_ns = start;
     rec->wait_ns = start - rec->submit_ns;
-    params = rec->params; /* private copy: work below runs without the lock */
-    stats_lock(tm);       /* registry(10) -> stats(20): correct order */
+    params = rec->params; 
+    stats_lock(tm);       
     tm->queued--;
     tm->running++;
     stats_unlock(tm);
@@ -424,11 +403,11 @@ static int taskmgr_execute(void *arg, uint64_t id, const ts_worker_info_t *w)
     return rc == 0 ? 0 : 1;
 }
 
-/* ---------------- dispatcher thread ---------------- */
+
 
 static void mark_cancelled_locked(taskmgr_t *tm, ts_task_record_t *rec, const char *why)
 {
-    /* registry write lock held by the caller */
+    
     stats_lock(tm);
     if (rec->status == TASK_PENDING)
         tm->pending--;
@@ -454,7 +433,7 @@ static void *dispatcher_main(void *p)
             monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_WAITING, "Đang chờ dữ liệu vào");
             ts_cond_wait(&tm->intake_cv, &tm->intake_lock);
         }
-        if (tm->intake_count == 0) { /* closed and empty */
+        if (tm->intake_count == 0) { 
             intake_unlock(tm);
             break;
         }
@@ -465,7 +444,7 @@ static void *dispatcher_main(void *p)
 
         reg_wrlock(tm);
         ts_task_record_t *rec = &tm->records[id - 1];
-        if (rec->status != TASK_PENDING) { /* cancelled before dispatch */
+        if (rec->status != TASK_PENDING) { 
             reg_unlock(tm);
             continue;
         }
@@ -479,8 +458,7 @@ static void *dispatcher_main(void *p)
 
         monitor_set_state(tm->dispatcher_monitor_id, TS_THREAD_RUNNING, "Đang điều phối #%llu",
                           (unsigned long long)id);
-        /* Blocks while the bounded queue is full: the dispatcher is the
-         * producer of the pool queue. */
+        
         int rc = pool_submit(tm->pool, taskmgr_execute, tm, id, true);
         if (rc != 0) {
             reg_wrlock(tm);
@@ -497,7 +475,7 @@ static void *dispatcher_main(void *p)
     return NULL;
 }
 
-/* ---------------- lifecycle ---------------- */
+
 
 int taskmgr_create(taskmgr_t **out, const taskmgr_config_t *cfg)
 {
@@ -609,7 +587,7 @@ int taskmgr_submit(taskmgr_t *tm, const ts_task_params_t *params, uint64_t *id_o
     stats_unlock(tm);
     reg_unlock(tm);
 
-    /* Hand the id to the dispatcher (never full: capacity == max_tasks). */
+    
     intake_lock(tm);
     size_t tail = (tm->intake_head + tm->intake_count) % tm->cfg.max_tasks;
     tm->intake[tail] = id;
@@ -662,7 +640,7 @@ static size_t cancel_all_unstarted(taskmgr_t *tm)
 int taskmgr_get(taskmgr_t *tm, uint64_t id, ts_task_record_t *out)
 {
     int rc = 0;
-    reg_rdlock(tm); /* shared lock: readers do not block each other */
+    reg_rdlock(tm); 
     if (id == 0 || id > tm->count)
         rc = ENOENT;
     else
@@ -735,7 +713,7 @@ int taskmgr_wait_all(taskmgr_t *tm, long timeout_ms)
     stats_lock(tm);
     while (!idle_locked(tm)) {
         if (timeout_ms < 0) {
-            if (runtime_interrupted()) { /* Ctrl+C while waiting */
+            if (runtime_interrupted()) { 
                 rc = EINTR;
                 break;
             }
@@ -759,12 +737,12 @@ int taskmgr_drain(taskmgr_t *tm)
     if (tm->drained)
         return 0;
     stats_lock(tm);
-    tm->accepting = false; /* 1. no new task from now on */
+    tm->accepting = false; 
     stats_unlock(tm);
     LOG_INFO(MOD, "Đã ngừng nhận tác vụ mới, đang hoàn tất tác vụ đã nhận");
 
-    if (taskmgr_wait_all(tm, -1) == EINTR) { /* 2. finish accepted tasks */
-        cancel_all_unstarted(tm);            /*    interrupted: skip unstarted */
+    if (taskmgr_wait_all(tm, -1) == EINTR) { 
+        cancel_all_unstarted(tm);            
         stats_lock(tm);
         while (!idle_locked(tm))
             ts_cond_timedwait_ns(&tm->idle_cv, &tm->stats_lock, tm->idle_clock,
@@ -772,7 +750,7 @@ int taskmgr_drain(taskmgr_t *tm)
         stats_unlock(tm);
     }
 
-    intake_lock(tm); /* 3. stop the dispatcher */
+    intake_lock(tm); 
     tm->intake_closed = true;
     ts_cond_broadcast(&tm->intake_cv);
     intake_unlock(tm);
@@ -780,7 +758,7 @@ int taskmgr_drain(taskmgr_t *tm)
         TS_PT_CHECK(pthread_join(tm->dispatcher, NULL));
     tm->dispatcher_started = false;
 
-    pool_shutdown(tm->pool, POOL_SHUTDOWN_GRACEFUL); /* 4. stop and join workers */
+    pool_shutdown(tm->pool, POOL_SHUTDOWN_GRACEFUL); 
     tm->drained = true;
     LOG_INFO(MOD, "Hoàn tất: %llu thành công, %llu thất bại, %llu đã hủy",
              (unsigned long long)tm->completed, (unsigned long long)tm->failed,
@@ -792,7 +770,7 @@ void taskmgr_destroy(taskmgr_t *tm)
 {
     if (tm == NULL)
         return;
-    taskmgr_drain(tm); /* joins the dispatcher and every worker first */
+    taskmgr_drain(tm); 
     pool_destroy(tm->pool);
     sem_destroy(&tm->io_sem);
     TS_PT_CHECK(pthread_cond_destroy(&tm->intake_cv));

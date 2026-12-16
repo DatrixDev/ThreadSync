@@ -1,11 +1,4 @@
-/*
- * test_synchronization.c - Modules 3-9: race condition, mutex, semaphore,
- * condition variable, producer-consumer, reader-writer, deadlock, plus the
- * lock-order checker and the timed barrier.
- *
- * Nondeterministic effects (how many updates a race loses) are never
- * asserted; only properties that must hold for a correct program are.
- */
+
 #include "test_framework.h"
 #include "runtime.h"
 
@@ -213,7 +206,7 @@ static void test_lock_order_and_barrier(void)
     lock_order_release(TS_RANK_TASK_REGISTRY);
     TF_CHECK(lock_order_violations() == 0, "registry -> stats is the allowed order");
     lock_order_acquire(TS_RANK_TASK_STATS, "stats");
-    lock_order_acquire(TS_RANK_TASK_REGISTRY, "registry"); /* only ranks: no real lock */
+    lock_order_acquire(TS_RANK_TASK_REGISTRY, "registry"); 
     lock_order_release(TS_RANK_TASK_REGISTRY);
     lock_order_release(TS_RANK_TASK_STATS);
     TF_CHECK(lock_order_violations() == 1, "stats -> registry is reported as a violation");
@@ -223,7 +216,7 @@ static void test_lock_order_and_barrier(void)
     ts_barrier_t b;
     ts_barrier_init(&b, 2);
     uint64_t t0 = ts_now_ns();
-    int rc = ts_barrier_wait(&b, 50); /* the second party never arrives */
+    int rc = ts_barrier_wait(&b, 50); 
     TF_CHECK(rc == ETIMEDOUT && ts_ns_to_ms(ts_now_ns() - t0) >= 45,
              "barrier wait with a missing party times out instead of hanging");
     ts_barrier_destroy(&b);

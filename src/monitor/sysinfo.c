@@ -1,11 +1,4 @@
-/*
- * sysinfo.c - Menu 13: System Information.
- *
- * Besides static facts (OS, CPUs, compiler, feature macros) this module runs
- * small LIVE checks of every POSIX facility the project depends on, so a
- * missing or misbehaving feature on a given NetBSD installation is visible
- * immediately instead of showing up as a strange demo result.
- */
+
 #include "sysinfo.h"
 
 #include "logger.h"
@@ -31,7 +24,7 @@ static void feature(ts_report_t *rep, const char *name, const char *value)
     report_kv(rep, name, "%s", value);
 }
 
-/* ---- live checks ---- */
+
 
 static bool check_monotonic(char *msg, size_t len)
 {
@@ -65,12 +58,12 @@ static bool check_cond_timedwait(char *msg, size_t len)
     uint64_t t0 = ts_now_ns();
     struct timespec deadline;
     ts_deadline_after(clk, 30 * TS_NS_PER_MS, &deadline);
-    /* Keep the first native observation visible even if the OS wakes early. */
+    
     int first = pthread_cond_timedwait(&cv, &m, &deadline);
     double first_ms = ts_ns_to_ms(ts_now_ns() - t0);
     int rc = first;
     if (first == 0 || first == ETIMEDOUT) {
-        /* Confirm expiry on the CV clock. Reuse the deadline after spurious wakeups. */
+        
         struct timespec now;
         if (clock_gettime(clk, &now) != 0)
             rc = errno;
@@ -98,13 +91,13 @@ static bool check_rwlock(char *msg, size_t len)
         return false;
     }
     int r1 = pthread_rwlock_rdlock(&rw);
-    int r2 = pthread_rwlock_tryrdlock(&rw); /* a second reader is allowed */
-    int w = pthread_rwlock_trywrlock(&rw);  /* a writer must be refused   */
+    int r2 = pthread_rwlock_tryrdlock(&rw); 
+    int w = pthread_rwlock_trywrlock(&rw);  
     if (r2 == 0)
         pthread_rwlock_unlock(&rw);
     if (r1 == 0)
         pthread_rwlock_unlock(&rw);
-    int w2 = pthread_rwlock_trywrlock(&rw); /* now free: writer succeeds  */
+    int w2 = pthread_rwlock_trywrlock(&rw); 
     if (w2 == 0)
         pthread_rwlock_unlock(&rw);
     pthread_rwlock_destroy(&rw);
@@ -118,7 +111,7 @@ static void *timedlock_probe(void *p)
 {
     pthread_mutex_t *m = p;
     struct timespec dl;
-    ts_deadline_after(CLOCK_REALTIME, 30 * TS_NS_PER_MS, &dl); /* timedlock uses REALTIME */
+    ts_deadline_after(CLOCK_REALTIME, 30 * TS_NS_PER_MS, &dl); 
     int rc = pthread_mutex_timedlock(m, &dl);
     if (rc == 0)
         pthread_mutex_unlock(m);
@@ -136,7 +129,7 @@ static bool check_timedlock(char *msg, size_t len)
     if (rc == 0)
         TS_PT_CHECK(pthread_join(t, &ret));
     double ms = ts_ns_to_ms(ts_now_ns() - t0);
-    ts_unlock(&m); /* unlocked by its owner, the main thread */
+    ts_unlock(&m); 
     pthread_mutex_destroy(&m);
     int r = (int)(intptr_t)ret;
     snprintf(msg, len, "pthread_mutex_timedlock trên khóa đang giữ trả %s sau %.1f ms",
@@ -160,7 +153,7 @@ static bool check_errorcheck(char *msg, size_t len)
     }
     pthread_mutexattr_destroy(&a);
     ts_lock(&m);
-    int relock = pthread_mutex_lock(&m); /* same owner again: EDEADLK, no hang */
+    int relock = pthread_mutex_lock(&m); 
     ts_unlock(&m);
     pthread_mutex_destroy(&m);
     snprintf(msg, len, "Chủ sở hữu khóa lại mutex ERRORCHECK, nhận %s",

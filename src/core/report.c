@@ -1,6 +1,4 @@
-/*
- * report.c - Building and printing structured module reports.
- */
+
 #include "report.h"
 
 #include <stdarg.h>

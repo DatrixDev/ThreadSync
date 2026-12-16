@@ -1,15 +1,4 @@
-/*
- * parallel_compute.c - Module 2: Single-thread vs Multi-thread.
- *
- * Data decomposition: the work units [0, total) are split among the threads.
- *   STATIC : thread i gets the contiguous range [total*i/n, total*(i+1)/n).
- *   DYNAMIC: threads repeatedly grab the next chunk with atomic_fetch_add();
- *            better load balance when units have different costs (testing a
- *            large number for primality costs more than a small one).
- * Each thread writes only its own result slot and the creator combines the
- * partial results after pthread_join(), so no mutex is needed: join provides
- * the required happens-before ordering.
- */
+
 #include "parallel_compute.h"
 
 #include "logger.h"
@@ -25,10 +14,10 @@
 
 struct pcomp_data {
     pcomp_workload_t workload;
-    uint64_t         units;        /* number of work units                 */
-    size_t           block_bytes;  /* PCOMP_BLOCKS: bytes per block         */
-    uint32_t        *array;        /* PCOMP_ARRAY_SUM input                 */
-    uint8_t         *blocks;       /* PCOMP_BLOCKS input (units*block_bytes) */
+    uint64_t         units;        
+    size_t           block_bytes;  
+    uint32_t        *array;        
+    uint8_t         *blocks;       
 };
 
 static const char *const WORKLOAD_NAMES[] = { "Tổng mảng", "Đếm nguyên tố", "Mã kiểm khối" };
@@ -66,7 +55,7 @@ int pcomp_prepare(pcomp_workload_t workload, long size, int block_kb, pcomp_data
         ts_fill_array_u32(d->array, (size_t)size, 20241208ULL);
         break;
     case PCOMP_PRIME_COUNT:
-        break; /* numbers 1..size are generated on the fly */
+        break; 
     case PCOMP_BLOCKS: {
         if (block_kb < 1)
             block_kb = 1;
@@ -108,14 +97,14 @@ void pcomp_free(pcomp_data_t *data)
 
 uint64_t pcomp_work_units(const pcomp_data_t *data) { return data->units; }
 
-/* Processes work units [begin, end). Pure function of the input data. */
+
 static uint64_t kernel(const pcomp_data_t *d, uint64_t begin, uint64_t end)
 {
     switch (d->workload) {
     case PCOMP_ARRAY_SUM:
         return ts_sum_u32(d->array, (size_t)begin, (size_t)end);
     case PCOMP_PRIME_COUNT:
-        return end > begin ? ts_count_primes(begin + 1, end) : 0; /* numbers begin+1..end */
+        return end > begin ? ts_count_primes(begin + 1, end) : 0; 
     case PCOMP_BLOCKS: {
         uint64_t acc = 0;
         for (uint64_t b = begin; b < end; b++)
@@ -135,7 +124,7 @@ typedef struct {
     atomic_uint_fast64_t *next_unit;
     uint64_t              chunk;
     int                   monitor_id;
-    uint64_t              value;    /* written only by this thread */
+    uint64_t              value;    
     uint64_t              items;
     uint64_t              elapsed_ns;
 } pcomp_worker_t;
@@ -177,7 +166,7 @@ int pcomp_execute(const pcomp_data_t *data, int threads, pcomp_schedule_t schedu
     if (threads < 0 || threads > TS_MAX_DEMO_THREADS)
         return EINVAL;
     if (threads == 0) {
-        /* Single-thread baseline: the calling thread does all the work. */
+        
         uint64_t t0 = ts_now_ns();
         uint64_t v = kernel(data, 0, data->units);
         *elapsed_ns_out = ts_now_ns() - t0;
@@ -216,12 +205,12 @@ int pcomp_execute(const pcomp_data_t *data, int threads, pcomp_schedule_t schedu
     uint64_t elapsed = ts_now_ns() - t0;
     if (rc != 0) {
         LOG_ERROR(MOD, "pthread_create thất bại sau %d luồng (lỗi %d)", created, rc);
-        return rc; /* the result would be incomplete: report the error */
+        return rc; 
     }
 
     uint64_t total = 0;
     for (int i = 0; i < threads; i++) {
-        total += workers[i].value; /* combine partial results after join */
+        total += workers[i].value; 
         if (per_thread != NULL) {
             per_thread[i].items = workers[i].items;
             per_thread[i].elapsed_ns = workers[i].elapsed_ns;

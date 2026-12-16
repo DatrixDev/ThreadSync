@@ -1,6 +1,4 @@
-/*
- * strutil.c - String and number helpers with strict input validation.
- */
+
 #include "common.h"
 
 #include <ctype.h>
@@ -18,8 +16,7 @@ size_t ts_strlcpy(char *dst, const char *src, size_t size)
     return len;
 }
 
-/* Parses a base-10 integer. Rejects empty strings, trailing garbage and
- * values outside [min, max]. Returns 0, EINVAL or ERANGE. */
+
 int ts_parse_long(const char *text, long min, long max, long *out)
 {
     if (text == NULL || out == NULL)
@@ -112,9 +109,7 @@ void ts_format_count(uint64_t value, char *buf, size_t len)
     ts_strlcpy(buf, tmp, len);
 }
 
-/* Splits a line in place into whitespace separated arguments. Double quotes
- * group words ("hello world"). Returns the number of arguments, or -1 when
- * the line holds more than max_args arguments. */
+
 int ts_split_args(char *line, char **argv, int max_args)
 {
     int argc = 0;
@@ -139,7 +134,7 @@ int ts_split_args(char *line, char **argv, int max_args)
     }
     while (isspace((unsigned char)*p))
         p++;
-    return *p == '\0' ? argc : -1; /* -1: more arguments than max_args */
+    return *p == '\0' ? argc : -1; 
 }
 
 bool ts_str_ieq(const char *a, const char *b)

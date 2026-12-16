@@ -1,18 +1,4 @@
-/*
- * tui.c - curses Terminal User Interface.
- *
- * Threading rule: ONLY the UI thread (the thread that called tui_run) calls
- * curses. A module runs in a separate "runner" thread; worker threads only
- * publish their state to the monitor (monitor.c) and the logger. The UI
- * thread wakes up every TS_TUI_REFRESH_MS milliseconds (getch timeout), takes
- * a snapshot of the monitor and redraws. No curses call is ever made while
- * a monitor/logger lock is held, and no application lock is held while
- * drawing.
- *
- * Portability: only X/Open curses functions are used (newterm, cbreak,
- * noecho, keypad, timeout, curs_set, mvaddnstr, attron, start_color,
- * init_pair, getch). ncurses-only calls are guarded.
- */
+
 #include "tui.h"
 
 #if defined(TS_NO_CURSES)
@@ -41,14 +27,13 @@ int  tui_run(void) { return -1; }
 
 bool tui_compiled_in(void) { return true; }
 
-/* curses attributes are unsigned (attr_t/chtype); the code combines them as
- * int, which is what attron() takes in X/Open curses. */
+
 #define TA_BOLD      ((int)A_BOLD)
 #define TA_REVERSE   ((int)A_REVERSE)
 #define TA_DIM       ((int)A_DIM)
 #define TA_UNDERLINE ((int)A_UNDERLINE)
 
-/* ---------------- colors and drawing helpers ---------------- */
+
 
 enum {
     CP_HEADER = 1, CP_RUNNING, CP_WAITING, CP_CRITICAL, CP_SLEEPING, CP_FINISHED, CP_ABORTED,
@@ -71,7 +56,7 @@ static void init_colors(void)
     short bg = COLOR_BLACK;
 #if defined(NCURSES_VERSION) || defined(__NetBSD__)
     if (use_default_colors() == OK)
-        bg = -1; /* keep the terminal's own background */
+        bg = -1; 
 #endif
     init_pair(CP_HEADER, COLOR_BLACK, COLOR_CYAN);
     init_pair(CP_RUNNING, COLOR_GREEN, bg);
@@ -92,7 +77,7 @@ static void init_colors(void)
 
 static void put(int y, int x, int attr, const char *fmt, ...) TS_PRINTF_LIKE(4, 5);
 
-/* Prints a formatted string clipped to the screen width. */
+
 static void put(int y, int x, int attr, const char *fmt, ...)
 {
     char buf[512];
@@ -104,7 +89,7 @@ static void put(int y, int x, int attr, const char *fmt, ...)
     va_end(ap);
     if (attr)
         attron(attr);
-    /* All localized labels use NFC UTF-8, one column per Vietnamese letter. */
+    
     size_t bytes = 0;
     for (int col = x; col < COLS && buf[bytes]; ++col) {
         unsigned char c = (unsigned char)buf[bytes];
@@ -195,7 +180,7 @@ static bool too_small(void)
     return true;
 }
 
-/* ---------------- UI state (UI thread only) ---------------- */
+
 
 #define TS_TUI_INPUT_LEN 160
 
@@ -222,7 +207,7 @@ static struct {
     int                input_len;
     char               flash[128];
     uint64_t           flash_until;
-    /* runner */
+    
     runner_t           run;
     pthread_t          run_thread;
     bool               running;
@@ -230,17 +215,17 @@ static struct {
     uint64_t           run_start_ns;
     uint64_t           run_end_ns;
     int                report_top;
-    /* logs */
+    
     int                log_level;
-    int                log_offset;     /* lines scrolled up from the newest */
-    /* task system */
+    int                log_offset;     
+    
     taskmgr_t         *tm;
     char               msgs[64][128];
     int                msg_count;
     bool               cmd_mode;
 } ui;
 
-static ts_monitor_snapshot_t g_snap;              /* UI thread only */
+static ts_monitor_snapshot_t g_snap;              
 static ts_log_entry_t        g_logs[TS_LOG_RING_CAPACITY];
 
 static void ui_flash(const char *fmt, ...) TS_PRINTF_LIKE(1, 2);
@@ -264,7 +249,7 @@ static const ts_module_t *current_module(void)
     return &ui.mods[ui.sel_module];
 }
 
-/* ---------------- runner thread ---------------- */
+
 
 static void *runner_main(void *p)
 {
@@ -291,7 +276,7 @@ static void start_run(void)
     ui.run.rc = 0;
     atomic_store(&ui.run.done, false);
     ts_clear_cancel();
-    monitor_reset(m->title); /* clear the previous picture before the first frame */
+    monitor_reset(m->title); 
     int rc = pthread_create(&ui.run_thread, NULL, runner_main, &ui.run);
     if (rc != 0) {
         ui_flash("Không thể tạo luồng điều khiển (lỗi %d)", rc);
@@ -304,7 +289,7 @@ static void start_run(void)
     ui.screen = SCR_RUN;
 }
 
-/* Joins the runner once it has signalled completion (never blocks long). */
+
 static void poll_run(void)
 {
     if (ui.running && atomic_load(&ui.run.done)) {
@@ -319,14 +304,14 @@ static void stop_run_blocking(void)
 {
     if (!ui.running)
         return;
-    ts_request_cancel(); /* cooperative: every module checks it */
+    ts_request_cancel(); 
     TS_PT_CHECK(pthread_join(ui.run_thread, NULL));
     ui.running = false;
     ui.have_report = true;
     ui.run_end_ns = ts_now_ns();
 }
 
-/* ---------------- screen: main menu ---------------- */
+
 
 static void draw_menu(void)
 {
@@ -402,7 +387,7 @@ static bool handle_menu(int ch)
     return true;
 }
 
-/* ---------------- screen: parameters ---------------- */
+
 
 static const char *choice_label(const char *value)
 {
@@ -490,7 +475,7 @@ static void adjust_param(int dir)
     long *v = &ui.values[ui.sel_module].v[ui.sel_param];
     if (p->kind == TS_PARAM_CHOICE || p->kind == TS_PARAM_BOOL) {
         long n = p->max - p->min + 1;
-        *v = p->min + ((*v - p->min + dir) % n + n) % n; /* cycle */
+        *v = p->min + ((*v - p->min + dir) % n + n) % n; 
         return;
     }
     long step = p->step > 0 ? p->step : 1;
@@ -550,7 +535,7 @@ static void handle_params(int ch)
     }
 }
 
-/* ---------------- screen: live visualization ---------------- */
+
 
 static void draw_logs_box(int y0, int rows, ts_log_level_t min)
 {
@@ -612,9 +597,9 @@ static void draw_run(void)
         bar(2, 30, COLS - 32, f, color(CP_BAR));
     }
 
-    /* layout: threads table, then gauges, cells, notes, then log box */
+    
     int log_rows = LINES >= 32 ? 7 : 5;
-    int bottom = LINES - 2 - log_rows;           /* last row usable by the middle area */
+    int bottom = LINES - 2 - log_rows;           
     int extra = s->gauge_count + (s->cell_count > 0 ? 3 : 0) + s->note_count +
                 (s->gauge_count + s->note_count > 0 ? 1 : 0);
     int y = 4;
@@ -679,7 +664,7 @@ static void handle_run(int ch)
     }
 }
 
-/* ---------------- screen: report ---------------- */
+
 
 static void format_report_line(const ts_report_line_t *l, char *buf, size_t len, int *attr)
 {
@@ -782,7 +767,7 @@ static void handle_report(int ch)
     else if (is_back(ch)) ui.screen = SCR_RUN;
 }
 
-/* ---------------- screen: logs (module 14) ---------------- */
+
 
 static void draw_logs(void)
 {
@@ -826,7 +811,7 @@ static void handle_logs(int ch)
     else if (is_back(ch)) ui.screen = SCR_MENU;
 }
 
-/* ---------------- screen: task system dashboard (module 11) ---------------- */
+
 
 static void msg_out(void *ctx, const char *line)
 {
@@ -865,7 +850,7 @@ static void stop_task_system(void)
     put(2, 2, TA_BOLD, "Đang hủy tác vụ chưa chạy và chờ các tác vụ còn lại hoàn tất...");
     refresh();
     tshell_execute(ui.tm, "cancel all", msg_out, NULL);
-    taskmgr_destroy(ui.tm); /* drains, joins the dispatcher and every worker */
+    taskmgr_destroy(ui.tm); 
     ui.tm = NULL;
     ui.screen = SCR_PARAMS;
     ui_flash("Hệ thống tác vụ đã dừng an toàn");
@@ -895,14 +880,14 @@ static void draw_tasks(void)
     put(3, 1, 0, "Chờ TB %.2f ms  Xử lý TB %.2f ms  I/O %d/%d (đỉnh %d)  Vi phạm thứ tự khóa %ld", st.avg_wait_ms, st.avg_exec_ms, st.io_active, st.io_limit,
         st.io_max_observed, st.lock_order_violations);
 
-    /* bounded queue of the pool */
+    
     put(4, 0, color(CP_TITLE) | TA_BOLD, "-- Hàng đợi %zu/%zu (đỉnh %zu, bộ điều phối chờ %llu lần)", snap.queue.count, snap.queue.capacity,
         snap.queue.high_water, (unsigned long long)snap.queue.producer_waits);
     char line[512] = "";
     int per_line = (COLS - 2) / 6;
     int cells = (int)TS_MIN(snap.queue.capacity, (size_t)per_line);
     if (cells > TS_MONITOR_MAX_CELLS)
-        cells = TS_MONITOR_MAX_CELLS; /* keeps `line` within its 512 bytes */
+        cells = TS_MONITOR_MAX_CELLS; 
     for (int i = 0; i < cells; i++) {
         char c[12];
         if (i < snap.queue.peek_count)
@@ -913,10 +898,10 @@ static void draw_tasks(void)
     }
     put(5, 1, color(CP_RUNNING), "%s", line);
 
-    /* workers */
+    
     int y = 6;
     put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Luồng xử lý (%d bận trên %d)", snap.busy, snap.workers);
-    int avail = LINES - 2 - 6 - y; /* keep room for tasks + messages */
+    int avail = LINES - 2 - 6 - y; 
     int wshow = TS_MIN(snap.workers, TS_MAX(2, avail / 2));
     int per_row = COLS >= 120 ? 2 : 1;
     for (int i = 0; i < wshow * per_row && i < snap.workers; i++) {
@@ -939,7 +924,7 @@ static void draw_tasks(void)
         put(y + wrows, 0, TA_DIM, "... còn %d luồng", snap.workers - wshow * per_row);
     y += wrows + (snap.workers > wshow * per_row ? 1 : 0);
 
-    /* recent tasks */
+    
     int msg_rows = 4;
     int task_rows = LINES - 2 - msg_rows - y - 1;
     put(y++, 0, color(CP_TITLE) | TA_BOLD, "-- Tác vụ gần đây (mới nhất trước)");
@@ -963,7 +948,7 @@ static void draw_tasks(void)
         }
     }
 
-    /* shell output */
+    
     int my = LINES - 1 - msg_rows;
     for (int i = 0; i < msg_rows; i++) {
         int idx = ui.msg_count - msg_rows + i;
@@ -1065,7 +1050,7 @@ static void handle_tasks(int ch)
     }
 }
 
-/* ---------------- screen: help ---------------- */
+
 
 static void draw_help(void)
 {
@@ -1091,11 +1076,11 @@ static void draw_help(void)
     footer("Nhấn phím bất kỳ để trở về");
 }
 
-/* ---------------- main loop ---------------- */
+
 
 int tui_run(void)
 {
-    SCREEN *scr = newterm(NULL, stdout, stdin); /* unlike initscr, returns NULL on error */
+    SCREEN *scr = newterm(NULL, stdout, stdin); 
     if (scr == NULL)
         return -1;
     set_term(scr);
@@ -1132,7 +1117,7 @@ int tui_run(void)
             }
             refresh();
         }
-        int ch = getch(); /* waits at most TS_TUI_REFRESH_MS */
+        int ch = getch(); 
         if (ch == ERR)
             continue;
 #if defined(KEY_RESIZE)
@@ -1155,8 +1140,7 @@ int tui_run(void)
         }
     }
 
-    /* Clean shutdown: stop the module, stop the task system, restore the
-     * terminal. All threads are joined before returning. */
+    
     if (ui.running || ui.tm != NULL) {
         erase();
         header("ThreadSync", "Đang thoát");
@@ -1177,4 +1161,4 @@ int tui_run(void)
     return 0;
 }
 
-#endif /* TS_NO_CURSES */
+#endif 

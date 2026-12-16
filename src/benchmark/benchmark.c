@@ -1,17 +1,4 @@
-/*
- * benchmark.c - Module 12: Performance Benchmark.
- *
- * Rules followed by every suite:
- *   - inputs are generated BEFORE the timer starts;
- *   - one warm-up execution (not recorded) precedes the measured runs;
- *   - the visual monitor is disabled during the benchmark so that UI
- *     bookkeeping is not measured; the log level check is a single atomic load;
- *   - every result is verified against a sequential computation, and a row
- *     is marked verified=false if the concurrent answer differs;
- *   - mean / min / max / sample standard deviation come from measured runs.
- *
- * Nothing in this file produces a number that was not measured.
- */
+
 #include "benchmark.h"
 
 #include "logger.h"
@@ -30,7 +17,7 @@
 
 #define MOD "Benchmark"
 
-/* ---------------- configuration ---------------- */
+
 
 void bench_default_config(bench_config_t *cfg, bool quick)
 {
@@ -133,7 +120,7 @@ int bench_parse_thread_list(const char *text, bench_config_t *cfg, char *err, si
     return 0;
 }
 
-/* ---------------- statistics helpers ---------------- */
+
 
 typedef struct {
     double mean, min, max, stddev;
@@ -152,7 +139,7 @@ static stats_t compute_stats(const double *v, int n)
         double acc = 0;
         for (int i = 0; i < n; i++)
             acc += (v[i] - s.mean) * (v[i] - s.mean);
-        s.stddev = sqrt(acc / (n - 1)); /* sample standard deviation */
+        s.stddev = sqrt(acc / (n - 1)); 
     }
     return s;
 }
@@ -190,7 +177,7 @@ static bool stop_requested(bench_result_t *res)
     return false;
 }
 
-/* ---------------- suite 1: compute (single vs multi-thread) ---------------- */
+
 
 static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_workload_t wl,
                          long size, pcomp_schedule_t sched)
@@ -198,13 +185,13 @@ static int suite_compute(const bench_config_t *cfg, bench_result_t *res, pcomp_w
     pcomp_data_t *data = NULL;
     double ms[50];
     char workload[48];
-    int rc = pcomp_prepare(wl, size, 64, &data); /* input generated outside timing */
+    int rc = pcomp_prepare(wl, size, 64, &data); 
     if (rc != 0)
         return rc;
     snprintf(workload, sizeof workload, "%s n=%ld", pcomp_workload_name(wl), size);
     uint64_t units = pcomp_work_units(data);
 
-    /* Baseline: threads == 0 runs inline, no pthread_create at all. */
+    
     uint64_t expected = 0, value = 0, ns = 0;
     double baseline_ms = 0;
     for (int w = 0; w < cfg->warmup; w++)
@@ -264,7 +251,7 @@ out:
     return rc;
 }
 
-/* ---------------- suite 2: counter synchronization ---------------- */
+
 
 typedef enum { CNT_PLAIN_SINGLE, CNT_MUTEX, CNT_ATOMIC } counter_mode_t;
 
@@ -272,10 +259,10 @@ typedef struct {
     counter_mode_t   mode;
     long             ops;
     pthread_mutex_t *lock;
-    long            *counter;     /* protected by lock         */
-    atomic_long     *acounter;    /* lock-free variant         */
+    long            *counter;     
+    atomic_long     *acounter;    
     ts_gate_t       *gate;
-    uint64_t         contention;  /* trylock found the lock busy */
+    uint64_t         contention;  
 } counter_arg_t;
 
 static void *counter_worker(void *p)
@@ -284,8 +271,7 @@ static void *counter_worker(void *p)
     ts_gate_wait(a->gate);
     if (a->mode == CNT_MUTEX) {
         for (long i = 0; i < a->ops; i++) {
-            /* trylock first only to COUNT contention; correctness comes from
-             * the lock that is always held around the increment. */
+            
             if (pthread_mutex_trylock(a->lock) != 0) {
                 a->contention++;
                 ts_lock(a->lock);
@@ -300,8 +286,7 @@ static void *counter_worker(void *p)
     return NULL;
 }
 
-/* One timed execution: threads are created first and released together by
- * a gate, so thread creation is outside the measured interval. */
+
 static int counter_once(counter_mode_t mode, int threads, long total_ops, double *ms_out,
                         uint64_t *contention_out, bool *ok_out)
 {
@@ -315,7 +300,7 @@ static int counter_once(counter_mode_t mode, int threads, long total_ops, double
 
     atomic_init(&acounter, 0);
     if (mode == CNT_PLAIN_SINGLE) {
-        volatile long plain = 0; /* volatile: keep the loop from being folded away */
+        volatile long plain = 0; 
         uint64_t t0 = ts_now_ns();
         for (long i = 0; i < total_ops; i++)
             plain = plain + 1;
@@ -337,7 +322,7 @@ static int counter_once(counter_mode_t mode, int threads, long total_ops, double
         created++;
     }
     uint64_t t0 = ts_now_ns();
-    ts_gate_open(&gate); /* release everybody (also on partial creation) */
+    ts_gate_open(&gate); 
     for (int i = 0; i < created; i++)
         TS_PT_CHECK(pthread_join(tids[i], NULL));
     uint64_t t1 = ts_now_ns();
@@ -407,7 +392,7 @@ static int suite_sync(const bench_config_t *cfg, bench_result_t *res)
     return 0;
 }
 
-/* ---------------- suite 3: thread pool vs thread-per-task ---------------- */
+
 
 typedef struct {
     uint64_t lo, hi;
@@ -447,8 +432,7 @@ static uint64_t sum_small(const small_task_t *tasks, long n)
     return s;
 }
 
-/* Thread-per-task: one pthread_create + pthread_join per task, at most
- * `threads` alive at the same time (waves). */
+
 static int run_thread_per_task(small_task_t *tasks, long n, int threads, double *ms)
 {
     pthread_t tids[TS_MAX_DEMO_THREADS];
@@ -470,8 +454,7 @@ static int run_thread_per_task(small_task_t *tasks, long n, int threads, double 
     return 0;
 }
 
-/* Thread pool: the whole life of the pool is measured (creation, submit,
- * wait, shutdown) so the comparison with thread-per-task is fair. */
+
 static int run_pool(small_task_t *tasks, long n, int threads, double *ms, double *wait_us)
 {
     ts_thread_pool_t *pool = NULL;
@@ -502,7 +485,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
     char workload[48];
     snprintf(workload, sizeof workload, "%ld tác vụ đếm số nguyên tố", n);
     prepare_small_tasks(tasks, n);
-    for (long i = 0; i < n; i++) /* sequential reference */
+    for (long i = 0; i < n; i++) 
         tasks[i].result = ts_count_primes(tasks[i].lo, tasks[i].hi);
     uint64_t expected = sum_small(tasks, n);
 
@@ -520,7 +503,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
             }
             int done = 0;
             for (int r = 0; r < cfg->runs && !stop_requested(res); r++) {
-                prepare_small_tasks(tasks, n); /* reset results: outside timing */
+                prepare_small_tasks(tasks, n); 
                 int rc = variant == 0 ? run_thread_per_task(tasks, n, t, &ms[done])
                                       : run_pool(tasks, n, t, &ms[done], &wait_us);
                 if (rc != 0) {
@@ -546,7 +529,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
             row->verified = ok;
         }
     }
-    /* speedup of the pool relative to thread-per-task with the same threads */
+    
     for (int i = 0; i < res->count; i++) {
         bench_row_t *p = &res->rows[i];
         if (strcmp(p->suite, "pool") != 0 || strcmp(p->variant, "thread-pool") != 0)
@@ -564,7 +547,7 @@ static int suite_pool(const bench_config_t *cfg, bench_result_t *res)
     return 0;
 }
 
-/* ---------------- suite 4: producer-consumer throughput ---------------- */
+
 
 static int suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
 {
@@ -574,7 +557,7 @@ static int suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
         for (int i = 0; i < cfg->thread_count_n && !stop_requested(res); i++) {
             int t = cfg->thread_counts[i];
             if (t < 2)
-                continue; /* needs at least one producer and one consumer */
+                continue; 
             pc_config_t pc = { t / 2, t - t / 2, 64, cfg->pc_items, 0, 0, (pc_sync_t)s };
             if (pc.producers > 32 || pc.consumers > 32)
                 continue;
@@ -617,7 +600,7 @@ static int suite_prodcons(const bench_config_t *cfg, bench_result_t *res)
     return 0;
 }
 
-/* ---------------- driver ---------------- */
+
 
 int bench_run(const bench_config_t *cfg, bench_result_t *res)
 {
@@ -629,7 +612,7 @@ int bench_run(const bench_config_t *cfg, bench_result_t *res)
     }
     res->cpu_count = ts_cpu_count();
     bool monitor_was = monitor_is_enabled();
-    monitor_set_enabled(false); /* no UI bookkeeping inside timed regions */
+    monitor_set_enabled(false); 
     uint64_t t0 = ts_now_ns();
     LOG_INFO(MOD, "Bắt đầu đo: %d lần đo + %d lần khởi động, %d cấu hình số luồng, mã nhóm 0x%x",
              cfg->runs, cfg->warmup, cfg->thread_count_n, cfg->suites);
@@ -701,7 +684,7 @@ int bench_write_csv(const bench_result_t *res, const char *path)
     return rc;
 }
 
-/* CSV identifiers remain stable, while the on-screen table uses Vietnamese. */
+
 static const char *bench_label(const char *key)
 {
     static const struct { const char *key, *label; } labels[] = {

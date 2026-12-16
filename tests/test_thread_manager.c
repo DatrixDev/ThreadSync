@@ -1,7 +1,4 @@
-/*
- * test_thread_manager.c - Modules 1 and 2: thread lifecycle and parallel
- * computation (single vs multi-thread must give identical results).
- */
+
 #include "test_framework.h"
 
 #include "parallel_compute.h"

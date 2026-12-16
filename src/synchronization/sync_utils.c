@@ -1,6 +1,4 @@
-/*
- * sync_utils.c - Checked synchronization wrappers, start gate and barrier.
- */
+
 #include "sync_utils.h"
 
 #include "platform.h"
@@ -17,8 +15,7 @@ int ts_cond_init_clock(pthread_cond_t *cv, clockid_t *clock_out)
     int rc = pthread_condattr_init(&attr);
     if (rc != 0)
         return rc;
-    /* A monotonic clock is immune to wall-clock changes (NTP, date). If the
-     * implementation refuses it, the attribute keeps CLOCK_REALTIME. */
+    
     clockid_t clk = CLOCK_REALTIME;
     if (pthread_condattr_setclock(&attr, CLOCK_MONOTONIC) == 0)
         clk = CLOCK_MONOTONIC;
@@ -47,7 +44,7 @@ int ts_cond_wait_until(pthread_cond_t *cv, pthread_mutex_t *m, clockid_t clock_i
             TS_FATAL("clock_gettime thất bại: errno %d", errno);
         if (now.tv_sec < deadline->tv_sec ||
             (now.tv_sec == deadline->tv_sec && now.tv_nsec < deadline->tv_nsec))
-            return 0; /* Mutex reacquired: let the caller check for a concurrent signal. */
+            return 0; 
     }
     if (rc != 0 && rc != ETIMEDOUT)
         TS_FATAL("pthread_cond_timedwait thất bại: %d", rc);
@@ -79,7 +76,7 @@ void ts_sem_post(sem_t *sem)
         TS_FATAL("sem_post thất bại: errno %d", errno);
 }
 
-/* ---------------- start gate ---------------- */
+
 
 int ts_gate_init(ts_gate_t *gate)
 {
@@ -105,19 +102,19 @@ void ts_gate_open(ts_gate_t *gate)
 {
     ts_lock(&gate->lock);
     gate->open = true;
-    ts_cond_broadcast(&gate->cv); /* wake every thread waiting at the gate */
+    ts_cond_broadcast(&gate->cv); 
     ts_unlock(&gate->lock);
 }
 
 void ts_gate_wait(ts_gate_t *gate)
 {
     ts_lock(&gate->lock);
-    while (!gate->open) /* while, not if: spurious wakeups are allowed */
+    while (!gate->open) 
         ts_cond_wait(&gate->cv, &gate->lock);
     ts_unlock(&gate->lock);
 }
 
-/* ---------------- barrier with timeout ---------------- */
+
 
 int ts_barrier_init(ts_barrier_t *b, int parties)
 {
@@ -161,7 +158,7 @@ int ts_barrier_wait(ts_barrier_t *b, uint64_t timeout_ms)
     }
     unsigned long my_generation = b->generation;
     if (++b->arrived == b->parties) {
-        /* Last thread: start a new generation and release everybody. */
+        
         b->arrived = 0;
         b->generation++;
         ts_cond_broadcast(&b->cv);
@@ -172,7 +169,7 @@ int ts_barrier_wait(ts_barrier_t *b, uint64_t timeout_ms)
     while (my_generation == b->generation && !b->broken) {
         uint64_t now = ts_now_ns();
         if (now >= deadline) {
-            b->broken = true; /* release the others instead of hanging */
+            b->broken = true; 
             ts_cond_broadcast(&b->cv);
             ts_unlock(&b->lock);
             return ETIMEDOUT;
@@ -188,7 +185,7 @@ void ts_atomic_max_int(atomic_int *target, int value)
 {
     int current = atomic_load(target);
     while (value > current && !atomic_compare_exchange_weak(target, &current, value)) {
-        /* current was reloaded by the failed CAS: retry */
+        
     }
 }
 

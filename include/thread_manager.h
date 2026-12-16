@@ -1,11 +1,4 @@
-/*
- * thread_manager.h - Module 1: Thread Creation and Management.
- *
- * Demonstrates pthread_create(), passing arguments, receiving results through
- * pthread_join(), pthread_detach() in a safe pattern (reference counted
- * completion latch), thread lifecycle tracking and the difference between a
- * process (separate address space, fork()) and a thread (shared memory).
- */
+
 #ifndef TS_THREAD_MANAGER_H
 #define TS_THREAD_MANAGER_H
 
@@ -13,9 +6,9 @@
 #include "report.h"
 
 typedef struct {
-    int  thread_count;    /* 1..TS_MAX_DEMO_THREADS            */
-    long iterations;      /* loop size computed by each thread */
-    int  step_delay_ms;   /* visual pacing between work steps  */
+    int  thread_count;    
+    long iterations;      
+    int  step_delay_ms;   
     bool detach_demo;
     bool process_demo;
 } thrmgr_config_t;
@@ -31,10 +24,10 @@ typedef enum {
 typedef struct {
     int           logical_id;
     thrmgr_life_t life;
-    uint64_t      result_sum;      /* value returned through pthread_join */
+    uint64_t      result_sum;      
     uint64_t      expected_sum;
     uint64_t      elapsed_ns;
-    long          pid_seen;        /* getpid() observed inside the thread */
+    long          pid_seen;        
     bool          result_received;
 } thrmgr_thread_info_t;
 
@@ -59,9 +52,9 @@ typedef struct {
 
     bool process_supported;
     bool process_ran;
-    long thread_probe_after;        /* value seen by main after a thread wrote */
-    long process_probe_parent;      /* value seen by parent after child wrote  */
-    long process_probe_child;       /* value the child reported                */
+    long thread_probe_after;        
+    long process_probe_parent;      
+    long process_probe_child;       
     long child_pid;
 
     uint64_t             total_ns;
@@ -75,4 +68,4 @@ int  thrmgr_run(const thrmgr_config_t *cfg, thrmgr_result_t *res);
 void thrmgr_report(const thrmgr_config_t *cfg, const thrmgr_result_t *res, ts_report_t *rep);
 const char *thrmgr_life_name(thrmgr_life_t life);
 
-#endif /* TS_THREAD_MANAGER_H */
+#endif 

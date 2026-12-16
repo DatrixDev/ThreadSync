@@ -1,14 +1,4 @@
-/*
- * logger.c - Thread-safe logger with memory ring buffer, file and console.
- *
- * Why a mutex: several threads log concurrently; the ring buffer indices,
- * the sequence number and the FILE stream must be updated as one unit,
- * otherwise two threads could write the same ring slot or interleave lines.
- *
- * The message is formatted BEFORE taking the lock (vsnprintf can be slow), so
- * the critical section only copies a finished entry. The logger mutex is a
- * leaf lock: no other lock is ever acquired while it is held.
- */
+
 #include "logger.h"
 
 #include "platform.h"
@@ -23,14 +13,14 @@ static struct {
     FILE           *file;
     char            path[256];
     ts_log_entry_t  ring[TS_LOG_RING_CAPACITY];
-    size_t          next;         /* next ring slot to write */
-    size_t          count;        /* valid entries in ring   */
+    size_t          next;         
+    size_t          count;        
     uint64_t        seq;
     unsigned        since_flush;
     uint64_t        level_counts[4];
 } g_log = { .lock = PTHREAD_MUTEX_INITIALIZER };
 
-/* Levels are read on every ts_log() call without locking: atomics. */
+
 static atomic_int g_levels[TS_LOG_SINK_COUNT] = { TS_LOG_INFO, TS_LOG_INFO, TS_LOG_INFO };
 
 static _Thread_local char t_thread_name[TS_NAME_LEN];
@@ -64,7 +54,7 @@ int logger_init(const char *file_path)
     if (file_path == NULL)
         return 0;
 
-    /* Simple size based rotation: keep one previous log file. */
+    
     struct stat st;
     if (stat(file_path, &st) == 0 && st.st_size > TS_LOG_ROTATE_BYTES) {
         char old_path[300];
@@ -145,11 +135,11 @@ void ts_log(ts_log_level_t level, const char *module, const char *fmt, ...)
     if (!to_mem && !to_file && !to_console)
         return;
 
-    /* Build the entry outside the critical section. */
+    
     ts_log_entry_t entry;
     char full_time[40];
     ts_wall_time_text(full_time, sizeof full_time, true);
-    ts_strlcpy(entry.time_text, full_time + 11, sizeof entry.time_text); /* HH:MM:SS.mmm */
+    ts_strlcpy(entry.time_text, full_time + 11, sizeof entry.time_text); 
     entry.level = level;
     ts_strlcpy(entry.thread, logger_thread_name(), sizeof entry.thread);
     ts_strlcpy(entry.module, module != NULL ? module : "-", sizeof entry.module);
@@ -229,6 +219,6 @@ uint64_t logger_total_count(ts_log_level_t level)
 
 const char *logger_file_path(void)
 {
-    /* The path is written once by logger_init() before threads start. */
+    
     return g_log.path[0] != '\0' ? g_log.path : "(trống)";
 }

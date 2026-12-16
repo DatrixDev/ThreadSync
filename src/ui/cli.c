@@ -1,18 +1,4 @@
-/*
- * cli.c - Command line interface (no curses required).
- *
- *   threadsync list                         list modules and parameters
- *   threadsync run <module> [--key value]   run one module, print its report
- *   threadsync tasks [--workers N ...] [--script FILE]
- *   threadsync benchmark [--quick|--full] [--runs N] [--threads 1,2,4]
- *                        [--suites all|compute|sync|pool|prodcons] [--csv FILE|--no-csv]
- *   threadsync sysinfo | logs [--lines N] [--level L]
- *   threadsync help [module]
- *   threadsync --cli                        interactive numbered menu
- *
- * Exit status of `run`: 0 = all self-checks passed, 1 = a self-check failed,
- * 2 = invalid usage, 3 = runtime error.
- */
+
 #include "cli.h"
 
 #include "benchmark.h"
@@ -336,7 +322,7 @@ int cli_dispatch(int argc, char **argv, int first)
     if (ts_str_ieq(cmd, "benchmark") || ts_str_ieq(cmd, "bench"))
         return cmd_benchmark(argc, argv, first + 1);
     if (ts_str_ieq(cmd, "sysinfo") || ts_str_ieq(cmd, "logs")) {
-        /* same as `run sysinfo` / `run logs`: the module keys match the command */
+        
         return cmd_run(argc, argv, first);
     }
     if (ts_str_ieq(cmd, "help")) {
@@ -357,9 +343,9 @@ int cli_dispatch(int argc, char **argv, int first)
     return EXIT_USAGE;
 }
 
-/* ---------------- interactive numbered menu ---------------- */
 
-/* Reads one line; returns false on EOF or Ctrl+C. */
+
+
 static bool read_line(const char *prompt, char *buf, size_t len)
 {
     for (;;) {
@@ -398,7 +384,7 @@ static bool edit_params(const ts_module_t *m, ts_param_values_t *values)
                 return false;
             char *t = ts_trim(line);
             if (t[0] == '\0')
-                break; /* keep the current value */
+                break; 
             if (modules_set_value_text(m, i, t, values, err, sizeof err) == 0)
                 break;
             printf("  %s\n", err);

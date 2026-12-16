@@ -1,10 +1,4 @@
-/*
- * pool_demo.h - Module 10 demonstration driver for the thread pool.
- *
- * Submits a configurable batch of real compute tasks, waits for them, shuts
- * the pool down gracefully and verifies that every task ran exactly once and
- * produced the correct result.
- */
+
 #ifndef TS_POOL_DEMO_H
 #define TS_POOL_DEMO_H
 
@@ -23,8 +17,8 @@ typedef struct {
     int               queue_capacity;
     int               tasks;
     pdemo_task_type_t type;
-    int               work_scale;     /* 1..100: amount of work per task */
-    bool              nonblocking;    /* use EAGAIN + retry instead of blocking */
+    int               work_scale;     
+    bool              nonblocking;    
 } pdemo_config_t;
 
 typedef struct {
@@ -36,9 +30,9 @@ typedef struct {
     uint64_t duplicates;
     uint64_t missing;
     uint64_t wrong_results;
-    uint64_t submit_retries;    /* EAGAIN returned in non-blocking mode */
-    uint64_t producer_waits;    /* blocking submits that had to wait    */
-    uint64_t consumer_waits;    /* workers that had to wait for work    */
+    uint64_t submit_retries;    
+    uint64_t producer_waits;    
+    uint64_t consumer_waits;    
     size_t   high_water;
     double   total_ms;
     double   throughput;
@@ -55,4 +49,4 @@ int  pdemo_validate(const pdemo_config_t *cfg, char *err, size_t errlen);
 int  pdemo_run(const pdemo_config_t *cfg, pdemo_result_t *res);
 void pdemo_report(const pdemo_config_t *cfg, const pdemo_result_t *res, ts_report_t *rep);
 
-#endif /* TS_POOL_DEMO_H */
+#endif 
